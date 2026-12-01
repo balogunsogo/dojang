@@ -3,6 +3,7 @@ import { type InputKind, type MatchCfg, net, onlineEnabled } from '../game/netpl
 import { loadFighterAsset, CHARACTERS, type CharacterId, isCharacterId, nextFighter, ROSTER } from '../game/render/characterFactory';
 import { isTouchDevice } from '../game/render/quality';
 import { type MenuPanel, useGameStore } from '../store/useGameStore';
+import { ArenaPicker } from './ArenaPicker';
 import { BeltMarker, GroupLabel, OptionGroup, OptionRow, PrimaryButton, QuietButton, ScreenShell, Segmented } from './kit';
 
 export const useNet = () => useSyncExternalStore(net.subscribe, net.getState);
@@ -91,6 +92,7 @@ export function FriendSetup({ onBack, leave, go }: { onBack(): void; leave(fn: (
   const rounds = useGameStore((s) => s.settings.compRoundSeconds);
   const online = onlineEnabled();
   const [where, setWhere] = useState<'couch' | 'online'>('couch');
+  const arena = useGameStore((s) => s.settings.arena);
   const [cfg, setCfg] = useState<MatchCfg>({ mode: 'arcade', round: rounds });
   const [p2, setP2] = useState<CharacterId>(nextFighter(progress.fighter));
   const [nick, setNick] = useState(loadNick);
@@ -127,6 +129,7 @@ export function FriendSetup({ onBack, leave, go }: { onBack(): void; leave(fn: (
       title="Play a friend"
       titleId="t-friend"
       onBack={onBack}
+      className={where === 'couch' ? 'has-arena' : ''}
       footer={
         where === 'couch' ? (
           <PrimaryButton onClick={startCouch} hint="Enter" testid="start-couch">
@@ -160,6 +163,7 @@ export function FriendSetup({ onBack, leave, go }: { onBack(): void; leave(fn: (
           <p className="body-copy">
             Player 1 is <strong>{CHARACTERS[progress.fighter].name}</strong> in the blue corner (change it in Choose fighter). Only player 1’s progress is saved; a win counts toward the yellow belt.
           </p>
+          <ArenaPicker value={arena} onChange={(v) => useGameStore.getState().updateSettings({ arena: v })} />
           <GroupLabel>Controls</GroupLabel>
           <ul className="caption couch-keys">
             <li>Two gamepads: one each.</li>

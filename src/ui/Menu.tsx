@@ -6,6 +6,7 @@ import { CHARACTERS, type CharacterId, ROSTER } from '../game/render/characterFa
 import { isTouchDevice } from '../game/render/quality';
 import { ACTIVITIES, activityById, type Activity } from '../game/training/activities';
 import { type MenuPanel, useGameStore } from '../store/useGameStore';
+import { ArenaPicker } from './ArenaPicker';
 import { BeltMarker, GroupLabel, Hints, Menu as MenuList, type MenuEntry, OptionGroup, OptionRow, PrimaryButton, QuietButton, ScreenShell, Segmented, useGamepadNav, Wordmark } from './kit';
 import { MenuBackdrop, prefersReducedMotion } from './MenuBackdrop';
 import { DIFFS } from './levels';
@@ -182,6 +183,7 @@ function SparSetup({ onBack, leave }: { onBack(): void; leave(fn: () => void): v
   const mode = useGameStore((s) => s.mode);
   const difficulty = useGameStore((s) => s.difficulty);
   const rounds = useGameStore((s) => s.settings.compRoundSeconds);
+  const arena = useGameStore((s) => s.settings.arena);
   const update = useGameStore((s) => s.updateSettings);
   const startMatch = useGameStore((s) => s.startMatch);
   const [opp, setOpp] = useState<Difficulty>(difficulty);
@@ -192,6 +194,7 @@ function SparSetup({ onBack, leave }: { onBack(): void; leave(fn: () => void): v
       title="Sparring"
       titleId="t-spar"
       onBack={onBack}
+      className="has-arena"
       footer={
         <PrimaryButton onClick={start} hint="Enter" testid="start-match">
           Start match
@@ -246,6 +249,7 @@ function SparSetup({ onBack, leave }: { onBack(): void; leave(fn: () => void): v
           <p className="caption">1:30 is the default; 2:00 is the WT senior standard.</p>
         </>
       )}
+      <ArenaPicker value={arena} onChange={(v) => update({ arena: v })} />
     </ScreenShell>
   );
 }
@@ -260,6 +264,8 @@ function objective(a: Activity) {
 function TrainingSelect({ onBack, leave }: { onBack(): void; leave(fn: () => void): void }) {
   const progress = useGameStore((s) => s.progress);
   const startTraining = useGameStore((s) => s.startTraining);
+  const arena = useGameStore((s) => s.settings.arena);
+  const updateSettings = useGameStore((s) => s.updateSettings);
   const rec = recommendedActivity(progress);
   const [sel, setSel] = useState(rec.id);
   const a = activityById(sel);
@@ -276,7 +282,7 @@ function TrainingSelect({ onBack, leave }: { onBack(): void; leave(fn: () => voi
       title="Training"
       titleId="t-training"
       onBack={onBack}
-      className="split"
+      className="split has-arena"
       footer={
         <PrimaryButton onClick={() => leave(() => startTraining(a.id))} hint="Enter" testid="begin-activity">
           {verb}
@@ -309,30 +315,33 @@ function TrainingSelect({ onBack, leave }: { onBack(): void; leave(fn: () => voi
           </div>
         ))}
       </div>
-      <div className="col-detail" aria-live="polite">
-        <GroupLabel>Objective</GroupLabel>
-        <p className="body-copy strong">{a.brief}</p>
-        <dl className="facts">
-          <div>
-            <dt>Goal</dt>
-            <dd>{objective(a)}</dd>
-          </div>
-          {r && (
+      <div className="col-detail">
+        <div aria-live="polite">
+          <GroupLabel>Objective</GroupLabel>
+          <p className="body-copy strong">{a.brief}</p>
+          <dl className="facts">
             <div>
-              <dt>Best</dt>
-              <dd>
-                {a.kind === 'drill' ? `${r.bestScore} reps` : `${r.bestScore} hits`}
-                {r.bestAccuracy > 0 ? ` · ${Math.round(r.bestAccuracy * 100)}% accuracy` : ''}
-                {r.bestTime !== null ? ` · ${r.bestTime.toFixed(1)} s` : ''}
-              </dd>
+              <dt>Goal</dt>
+              <dd>{objective(a)}</dd>
             </div>
-          )}
-          <div>
-            <dt>Status</dt>
-            <dd>{done ? 'Completed' : a.id === rec.id ? 'Recommended next' : 'Not completed yet'}</dd>
-          </div>
-        </dl>
-        <p className="caption">Hits count only when they would score in Competitive: clean, well extended and on the right zone.</p>
+            {r && (
+              <div>
+                <dt>Best</dt>
+                <dd>
+                  {a.kind === 'drill' ? `${r.bestScore} reps` : `${r.bestScore} hits`}
+                  {r.bestAccuracy > 0 ? ` · ${Math.round(r.bestAccuracy * 100)}% accuracy` : ''}
+                  {r.bestTime !== null ? ` · ${r.bestTime.toFixed(1)} s` : ''}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt>Status</dt>
+              <dd>{done ? 'Completed' : a.id === rec.id ? 'Recommended next' : 'Not completed yet'}</dd>
+            </div>
+          </dl>
+          <p className="caption">Hits count only when they would score in Competitive: clean, well extended and on the right zone.</p>
+        </div>
+        <ArenaPicker value={arena} onChange={(v) => updateSettings({ arena: v })} />
       </div>
     </ScreenShell>
   );

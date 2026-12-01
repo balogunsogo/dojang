@@ -5,6 +5,7 @@ import { GameSession } from '../game/GameSession';
 import { COUCH_P1, COUCH_P2, InputManager } from '../game/input/InputManager';
 import { useInputDevice } from '../game/input/device';
 import { net } from '../game/netplay/NetClient';
+import { toArenaId, type ArenaId } from '../game/render/arenas/ids';
 import { isTouchDevice, resolveQuality } from '../game/render/quality';
 import { useGameStore } from '../store/useGameStore';
 import { useTournament } from '../store/useTournament';
@@ -22,6 +23,17 @@ declare global {
   interface Window {
     __dojang?: { session: GameSession; input: InputManager; net?: typeof net };
   }
+}
+
+/**
+ * Which arena this match shows (cosmetic): the host's choice online,
+ * otherwise the player's setting.
+ */
+function matchArena(st: ReturnType<typeof useGameStore.getState>): ArenaId {
+  // The Dojang Open plays in the Dojang until its venues by stage land.
+  if (st.tournament) return 'dojang';
+  if (st.versus?.kind === 'online') return toArenaId(st.versus.arena);
+  return toArenaId(st.settings.arena);
 }
 
 function SessionDriver({ input, input2, onReady }: { input: InputManager; input2: InputManager | null; onReady: (s: GameSession) => void }) {
@@ -53,6 +65,7 @@ function SessionDriver({ input, input2, onReady }: { input: InputManager; input2
       ...(tournament ? { characters: [tournament.fighter, tournament.opponent] as [typeof tournament.fighter, typeof tournament.opponent] } : {}),
       playerBelt: st.progress.belt,
       activity: st.activity,
+      arena: matchArena(st),
       ...(versus
         ? {
             opponent: versus.kind,
