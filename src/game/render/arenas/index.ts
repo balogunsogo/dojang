@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { QualityProfile } from '../quality';
 import { buildDojangArena } from './dojang';
+import { buildGym } from './gym';
 import { ARENA_INFO, toArenaId, type ArenaId } from './ids';
 import type { ArenaHandle } from './types';
 
@@ -11,7 +12,7 @@ export const ARENAS: Record<ArenaId, { name: string; build(q: QualityProfile): A
   dojang: { name: ARENA_INFO.dojang.name, build: buildDojangArena },
   championship: { name: ARENA_INFO.championship.name, build: buildDojangArena }, // built in a later step
   courtyard: { name: ARENA_INFO.courtyard.name, build: buildDojangArena }, // built in a later step
-  gym: { name: ARENA_INFO.gym.name, build: buildDojangArena }, // built in a later step
+  gym: { name: ARENA_INFO.gym.name, build: buildGym },
 };
 
 /** Builds one arena. An unknown or missing id builds the Dojang. */
