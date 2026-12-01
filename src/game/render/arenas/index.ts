@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { QualityProfile } from '../quality';
+import { buildChampionship } from './championship';
 import { buildCourtyard } from './courtyard';
 import { buildDojangArena } from './dojang';
 import { buildGym } from './gym';
@@ -11,7 +12,7 @@ export * from './ids';
 
 export const ARENAS: Record<ArenaId, { name: string; build(q: QualityProfile): ArenaHandle }> = {
   dojang: { name: ARENA_INFO.dojang.name, build: buildDojangArena },
-  championship: { name: ARENA_INFO.championship.name, build: buildDojangArena }, // built in a later step
+  championship: { name: ARENA_INFO.championship.name, build: buildChampionship },
   courtyard: { name: ARENA_INFO.courtyard.name, build: buildCourtyard },
   gym: { name: ARENA_INFO.gym.name, build: buildGym },
 };
