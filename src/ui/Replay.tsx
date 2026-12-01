@@ -2,7 +2,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { GameSession } from '../game/GameSession';
-import { buildDojang } from '../game/render/Dojang';
+import { applyArena, buildArena } from '../game/render/arenas';
 import { loadFighterAsset } from '../game/render/characterFactory';
 import { resolveQuality } from '../game/render/quality';
 import { ReplayPlayer } from '../game/replay/player';
@@ -341,15 +341,16 @@ export function ReplayScreen() {
 }
 
 function Hall({ quality }: { quality: ReturnType<typeof useGameStore.getState>['settings']['quality'] }) {
-  const { scene } = useThree();
+  const { scene, gl } = useThree();
   useEffect(() => {
-    const env = buildDojang(resolveQuality(quality));
+    const env = buildArena('dojang', resolveQuality(quality));
     scene.add(env.group);
+    const restore = applyArena(scene, gl, env);
     return () => {
-      env.group.removeFromParent();
+      restore();
       env.dispose();
     };
-  }, [scene, quality]);
+  }, [scene, gl, quality]);
   return null;
 }
 
