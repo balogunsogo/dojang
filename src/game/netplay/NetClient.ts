@@ -1,4 +1,5 @@
 import type { NetLink } from '../GameSession';
+import type { ArenaId } from '../render/arenas/ids';
 import type { Belt } from '../progress/progress';
 import { type CharacterId, isCharacterId } from '../render/characterFactory';
 import type { NetMsg } from './Rollback';
@@ -34,6 +35,12 @@ export interface PeerInfo {
 export interface MatchCfg {
   mode: 'arcade' | 'competitive';
   round: 60 | 90 | 120;
+  /**
+   * The host's arena (Phase 13). Cosmetic: never part of the input stream,
+   * snapshots or rollback state. An older peer omits it and a newer one may
+   * send an id this build doesn't know; both play in the Dojang.
+   */
+  arena?: ArenaId;
 }
 
 export interface NetState {

@@ -26,3 +26,13 @@ export function isArenaId(v: unknown): v is ArenaId {
 export function toArenaId(v: unknown): ArenaId {
   return isArenaId(v) ? v : DEFAULT_ARENA;
 }
+
+/**
+ * The arena an online guest plays in, from the host's MatchCfg: missing
+ * (an older host) is the Dojang, as that host shows; an id this build
+ * doesn't know is the Dojang too, flagged so the lobby can say so.
+ */
+export function hostArena(v: unknown): { id: ArenaId; known: boolean } {
+  if (v === undefined || v === null) return { id: DEFAULT_ARENA, known: true };
+  return isArenaId(v) ? { id: v, known: true } : { id: DEFAULT_ARENA, known: false };
+}
