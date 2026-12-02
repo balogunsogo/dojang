@@ -194,6 +194,7 @@ export class GameSession {
       online: this.o.opponent === 'online',
       couch: this.o.opponent === 'local',
       boundary: this.world.rules.boundary,
+      arena: this.arena,
     });
     this.o.callbacks.onRecorder?.(r);
     return r;
