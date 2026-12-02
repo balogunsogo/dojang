@@ -307,7 +307,7 @@
 .road-row .venue { display: flex; flex-direction: column; min-width: 0; }
 .road-row .nm { font-size: 0.9375rem; font-weight: 600; color: var(--fg); }
 .road-row .line { font-size: 0.8125rem; line-height: 1.125rem; color: var(--muted); }
-.road-row.next::before { content: ''; position: absolute; left: -28px; top: 50%; width: 14px; height: 2px; margin-top: -1px; background: var(--brass); }
+.road-row.next::before { content: ''; position: absolute; left: -15px; top: 50%; width: 10px; height: 2px; margin-top: -1px; background: var(--brass); }
 .open-tree .col-v { display: block; margin-top: 2px; font-size: 0.75rem; line-height: 1rem; font-weight: 400; color: var(--muted); }
 .open-tree .col-v.next { color: var(--fg); }
 .path-row .venue { font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
@@ -318,5 +318,4 @@
   .open-road { margin: var(--s3) 0 var(--s4); }
   .road-row { grid-template-columns: 92px 72px minmax(0, 1fr); gap: var(--s2); }
   .road-row img { width: 72px; height: 40px; }
-  .road-row.next::before { left: -18px; width: 10px; }
 }

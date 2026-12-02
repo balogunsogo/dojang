@@ -431,7 +431,11 @@ export class NetClient {
   private peerArrived() {
     this.set({ peerPresent: true, peerGoneAt: null });
     this.sendWs({ t: 'info', p: this.state.me });
-    if (this.state.role === 'host') void this.startRtc();
+    if (this.state.role === 'host') {
+      // A guest who arrives after the host chose the rules and arena sees them now, not the defaults.
+      this.sendWs({ t: 'cfg', c: this.state.cfg });
+      void this.startRtc();
+    }
   }
 
   private toLobby() {
