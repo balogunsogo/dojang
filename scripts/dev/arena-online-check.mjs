@@ -69,7 +69,10 @@ async function play(host, guest) {
   const line = await guest.textContent('[data-testid=guest-arena]');
   check('guest: read-only line names the host’s arena', /^Arena · Championship Arena · the host’s choice$/.test(line.trim()), line);
   check('guest: no picker', !(await guest.$('[data-testid=arena]')));
-  if (shots) { await host.screenshot({ path: `${shots}/ui-online-host.jpg`, type: 'jpeg', quality: 85, fullPage: true }); await guest.screenshot({ path: `${shots}/ui-online-guest.jpg`, type: 'jpeg', quality: 85, fullPage: true }); }
+  if (shots) {
+    await host.$eval('[data-testid=arena]', (el) => el.scrollIntoView({ block: 'center' }));
+    await guest.$eval('[data-testid=guest-arena]', (el) => el.scrollIntoView({ block: 'center' }));
+    await host.screenshot({ path: `${shots}/ui-online-host.jpg`, type: 'jpeg', quality: 85, fullPage: true }); await guest.screenshot({ path: `${shots}/ui-online-guest.jpg`, type: 'jpeg', quality: 85, fullPage: true }); }
   const st = await play(host, guest);
   check('both peers play in the host’s arena', st[0].arena === 'championship' && st[1].arena === 'championship', JSON.stringify(st));
   check('simulation advancing, in agreement, no desyncs', st[0].frame > 200 && st[1].frame > 200 && st[0].desync === 0 && st[1].desync === 0 && Math.abs(st[0].z0 - st[1].z0) < 0.3, JSON.stringify(st));
@@ -83,6 +86,7 @@ async function play(host, guest) {
   await guest.waitForFunction(() => /your version/.test(document.querySelector('[data-testid=guest-arena]')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {});
   const line = await guest.textContent('[data-testid=guest-arena]');
   check('guest: unknown arena falls back, and says so', /^Arena · The Dojang \(your version doesn’t have the host’s arena\)$/.test(line.trim()), line);
+  if (shots) await guest.$eval('[data-testid=guest-arena]', (el) => el.scrollIntoView({ block: 'center' }));
   if (shots) await guest.screenshot({ path: `${shots}/ui-online-guest-unknown.jpg`, type: 'jpeg', quality: 85, fullPage: true });
   const st = await play(host, guest);
   check('host shows its arena, guest the Dojang', st[0].arena === 'courtyard' && st[1].arena === 'dojang', JSON.stringify(st));

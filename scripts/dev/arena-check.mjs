@@ -79,7 +79,7 @@ for (const arena of ARENAS) {
       await p.waitForSelector('[data-testid=watch-replay]', { timeout: 30000 });
       await p.click('[data-testid=watch-replay]');
       await viewerReady(p);
-      const n = await p.evaluate(() => window.__replay?.set?.clips.length ?? 1);
+      const n = await p.evaluate(() => document.querySelector('[data-testid=replay-next]')?.disabled ? 1 : 2);
       for (const [vp, tag] of [[{ width: 1280, height: 720 }, ''], [{ width: 720, height: 1280 }, 'p']]) {
         await p.setViewportSize(vp);
         for (let clip = 0; clip < Math.min(n, 2); clip++) {
@@ -87,9 +87,19 @@ for (const arena of ARENAS) {
           for (const cam of ['broadcast', 'side', 'close']) {
             await p.click(`[data-testid=replay-cam-${cam}]`);
             await p.waitForTimeout(900);
-            const side = await p.evaluate(() => window.__replay?.ctl?.built?.side ?? null);
+            const side = await p.evaluate(() => window.__replay?.cur?.side ?? null);
             await shot(p, `${arena}-${tag}${cam}${clip ? '-2' : ''}`);
             if (cam === 'broadcast') console.log(`  ${arena} ${tag || 'l'} clip ${clip + 1}: side ${side}`);
+          }
+          if (clip === 0) {
+            // The other side of the fighters: flip this clip's camera side and shoot each preset again.
+            await p.evaluate(() => { const c = window.__replay?.cur; if (c) c.side = -c.side; });
+            for (const cam of ['broadcast', 'side', 'close']) {
+              await p.click(`[data-testid=replay-cam-${cam}]`);
+              await p.waitForTimeout(900);
+              await shot(p, `${arena}-${tag}${cam}-other`);
+            }
+            await p.evaluate(() => { const c = window.__replay?.cur; if (c) c.side = -c.side; });
           }
         }
         if (n > 1) { await p.click('[data-testid=replay-prev]'); await viewerReady(p); }
