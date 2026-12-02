@@ -19,6 +19,8 @@ import {
   STAGE_NAME,
   STAGE_OF,
   STAGE_PLURAL,
+  VENUE_LINE,
+  venueFor,
 } from '../game/tournament/tournament';
 import { type MenuPanel, useGameStore } from '../store/useGameStore';
 import { bracketInView, useTournament } from '../store/useTournament';
@@ -26,6 +28,8 @@ import { BackButton, BeltMarker, GroupLabel, OptionGroup, OptionRow, PrimaryButt
 import { DIFFS, LEVEL_BELT, LEVEL_NAME } from './levels';
 import { PromotionNote } from './Overlays';
 import './tournament.css';
+import { ARENA_THUMBS } from './ArenaPicker';
+import { ARENA_INFO, type ArenaId } from '../game/render/arenas/ids';
 import { WatchReplay } from './Replay';
 import { useReplay } from '../store/useReplay';
 
@@ -80,6 +84,35 @@ function useLayout(): Layout {
   return l;
 }
 
+/* ── Venues (Phase 13): the Open travels ─────────────────────────── */
+
+const VENUE_IN: Record<ArenaId, string> = { dojang: 'in the Dojang', championship: 'in the Championship Arena', courtyard: 'in the Courtyard', gym: 'in the Community Gym' };
+/** “Community Gym”, “The Dojang”, “Championship Arena”. */
+export const venueName = (s: Stage) => ARENA_INFO[venueFor(s)].name;
+/** “in the Community Gym”, “in the Dojang”, “in the Championship Arena”. */
+export const venueIn = (s: Stage) => VENUE_IN[venueFor(s)];
+
+/** Entry: the three stages and their venues, with the brass tick on the next one. */
+function RoadToTitle() {
+  return (
+    <div className="open-road" data-testid="open-road">
+      <GroupLabel>The road to the title</GroupLabel>
+      <ol>
+        {(['qf', 'sf', 'f'] as Stage[]).map((s) => (
+          <li key={s} className={`road-row ${s === 'qf' ? 'next' : ''}`} aria-current={s === 'qf' ? 'step' : undefined}>
+            <span className="stage">{STAGE_NAME[s]}</span>
+            <img src={ARENA_THUMBS[venueFor(s)]} alt="" width={96} height={54} decoding="async" draggable={false} />
+            <span className="venue">
+              <span className="nm">{venueName(s)}</span>
+              <span className="line">{VENUE_LINE[s]}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 /* ── Your path (three rows) ───────────────────────────────────────── */
 
 function pathRows(o: OpenBracket) {
@@ -113,7 +146,7 @@ function pathRows(o: OpenBracket) {
       const sf2 = o.bouts.sf2;
       opp = sf2.winner ? `v ${fname(sf2.winner)}` : `v ${fname(sf2.a)} or ${sf2.b ? fname(sf2.b) : 'the quarterfinal 2 winner'}`;
     }
-    return { id, stage, opp, status, state };
+    return { id, stage, opp, status, state, venue: venueName(STAGE_OF[id]) };
   });
 }
 
@@ -125,7 +158,10 @@ function PathList({ o, label, showStatus = true }: { o: OpenBracket; label: Reac
         {pathRows(o).map((r) => (
           <li key={r.id} className={`path-row ${r.state}`} aria-current={r.state === 'next' ? 'step' : undefined}>
             <span className="stage">{r.stage}</span>
-            <span className="opp">{!showStatus && r.state === 'done' ? `${r.status} ${r.opp}` : r.opp}</span>
+            <span className="opp">
+              {!showStatus && r.state === 'done' ? `${r.status} ${r.opp}` : r.opp}
+              {r.opp && <span className="venue"> · {r.venue}</span>}
+            </span>
             {showStatus && <span className="status">{r.status}</span>}
           </li>
         ))}
@@ -242,8 +278,8 @@ function Entry({ onBack, go }: { onBack(): void; go(p: MenuPanel): void }) {
           </>
         }
       >
-        <p className="body-copy strong">Six fighters, single elimination. Win three bouts to become champion.</p>
-        <p className="open-facts">Competitive rules · best of three · a fresh random draw · two seeds start in the semifinals</p>
+        <p className="body-copy strong">Six fighters, single elimination, three venues. Win in each to become champion.</p>
+        <RoadToTitle />
         <GroupLabel>
           Opponent level <span className="open-label-note">· fixed for the whole tournament</span>
         </GroupLabel>
@@ -480,9 +516,18 @@ function Tree({ o, cur, scale = 1 }: { o: OpenBracket; cur: Bout | null; scale?:
   const champ = o.bouts.f.winner;
   return (
     <div className="open-tree" role="img" aria-label={bracketSentence(o)} data-testid="bracket-tree" style={scale < 1 ? { transform: `scale(${scale})` } : undefined}>
-      <span className="col-h" style={{ left: 10 }}>{stageHeader(o, 'qf', cur)}</span>
-      <span className="col-h" style={{ left: 246 }}>{stageHeader(o, 'sf', cur)}</span>
-      <span className="col-h" style={{ left: 482 }}>{stageHeader(o, 'f', cur)}</span>
+      <span className="col-h" style={{ left: 10 }}>
+        {stageHeader(o, 'qf', cur)}
+        <span className={`col-v ${cur && STAGE_OF[cur.id] === 'qf' ? 'next' : ''}`}>{venueName('qf')}</span>
+      </span>
+      <span className="col-h" style={{ left: 246 }}>
+        {stageHeader(o, 'sf', cur)}
+        <span className={`col-v ${cur && STAGE_OF[cur.id] === 'sf' ? 'next' : ''}`}>{venueName('sf')}</span>
+      </span>
+      <span className="col-h" style={{ left: 482 }}>
+        {stageHeader(o, 'f', cur)}
+        <span className={`col-v ${cur && STAGE_OF[cur.id] === 'f' ? 'next' : ''}`}>{venueName('f')}</span>
+      </span>
       <span className="col-h" style={{ left: 700 }}>Champion</span>
       {(Object.keys(POS) as BoutId[]).map((id) => {
         const v = fixtureView(o, id, cur?.id === id);
@@ -523,11 +568,11 @@ function bracketCopy(o: OpenBracket, cur: Bout | null) {
   }
   const s = STAGE_OF[cur.id];
   const opp = fname(opponentIn(o, cur));
-  if (s === 'qf') return { title: 'Quarterfinal next', sub: `Your first bout is against ${opp}. Two seeds wait in the semifinals.` };
+  if (s === 'qf') return { title: 'Quarterfinal next', sub: `Your first bout is against ${opp} ${venueIn('qf')}. Two seeds wait in the semifinals.` };
   const prev = s === 'sf' ? o.bouts.qf1 : o.bouts.sf1;
-  const won = `You beat ${fname(opponentIn(o, prev))} ${winnerScore(prev)}.`;
-  if (s === 'sf') return { title: 'Semifinal next', sub: `${won} Seed 1 ${opp} is waiting.` };
-  return { title: 'Final next', sub: `${won} ${opp} is through to meet you.` };
+  const won = `You beat ${fname(opponentIn(o, prev))} ${winnerScore(prev)} ${venueIn(STAGE_OF[prev.id])}.`;
+  if (s === 'sf') return { title: 'Semifinal next', sub: `${won} Next, Seed 1 ${opp} ${venueIn('sf')}.` };
+  return { title: 'Final next', sub: `${won} Next, ${opp} ${venueIn('f')}.` };
 }
 
 export function Bracket({ go }: { go(p: MenuPanel): void }) {
@@ -718,6 +763,9 @@ function Pager({ o, cur, title, sub, primary, abandon, onBack, primaryRef }: { o
       {!portrait && <div className="tabs-abandon">{abandon}</div>}
       </div>
       <div className={`pager-fixtures ${ids.length === 1 ? 'single' : ''}`} id="open-stage" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        <p className={`pager-venue ${cur && STAGE_OF[cur.id] === tab ? 'next' : ''}`} data-testid="pager-venue">
+          {venueName(tab)}
+        </p>
         {ids.map((id) => {
           const isCur = cur?.id === id;
           const v = fixtureView(o, id, isCur);
@@ -777,7 +825,7 @@ export function PreMatch({ go, leave }: { go(p: MenuPanel): void; leave(fn: () =
     <ScreenShell
       title={STAGE_NAME[s]}
       titleId="t-prematch"
-      context={`The Dojang Open · No. ${o.number} · Bout ${boutNumber(o)} of 3`}
+      context={`The Dojang Open · No. ${o.number} · ${STAGE_NAME[s]} · ${venueName(s)}`}
       onBack={() => go('bracket')}
       backLabel="Bracket"
       className="open-prematch"

@@ -8,6 +8,7 @@
  * their outcomes.
  */
 import type { Difficulty } from '../ai/AIController';
+import type { ArenaId } from '../render/arenas/ids';
 import { type CharacterId, isCharacterId, ROSTER } from '../render/characterFactory';
 
 export const TOURNAMENT_KEY = 'dojang.tournament.v1';
@@ -79,6 +80,16 @@ export const STAGE_NAME: Record<Stage, string> = { qf: 'Quarterfinal', sf: 'Semi
 export const STAGE_PLURAL: Record<Stage, string> = { qf: 'Quarterfinals', sf: 'Semifinals', f: 'Final' };
 export const RESULT_NAME: Record<OpenResult, string> = { champion: 'Champion', 'runner-up': 'Runner-up', semifinalist: 'Semifinalist', quarterfinalist: 'Quarterfinalist' };
 const RESULT_RANK: Record<OpenResult, number> = { champion: 3, 'runner-up': 2, semifinalist: 1, quarterfinalist: 0 };
+/**
+ * The Open travels (Phase 13): each stage has its venue. Derived, never
+ * stored or chosen; background bouts are simulated headless and need none.
+ */
+export const VENUE: Record<Stage, ArenaId> = { qf: 'gym', sf: 'dojang', f: 'championship' };
+export function venueFor(stage: Stage): ArenaId {
+  return VENUE[stage];
+}
+/** Venue copy for the Entry screen's road to the title. */
+export const VENUE_LINE: Record<Stage, string> = { qf: 'Where every Open begins', sf: 'The home hall', f: 'Under the lights' };
 /** The player's bouts, in order. */
 export const PLAYER_PATH = ['qf1', 'sf1', 'f'] as const;
 /** Which fixture's winner fills which slot. */
