@@ -5,7 +5,9 @@ import { GameSession } from '../game/GameSession';
 import { COUCH_P1, COUCH_P2, InputManager } from '../game/input/InputManager';
 import { useInputDevice } from '../game/input/device';
 import { net } from '../game/netplay/NetClient';
+import { ARENA_INFO, toArenaId, type ArenaId } from '../game/render/arenas/ids';
 import { isTouchDevice, resolveQuality } from '../game/render/quality';
+import { STAGE_NAME, STAGE_OF, venueFor } from '../game/tournament/tournament';
 import { useGameStore } from '../store/useGameStore';
 import { useTournament } from '../store/useTournament';
 import { useReplay } from '../store/useReplay';
@@ -22,6 +24,16 @@ declare global {
   interface Window {
     __dojang?: { session: GameSession; input: InputManager; net?: typeof net };
   }
+}
+
+/**
+ * Which arena this match shows (cosmetic): The Open's venue by stage, the
+ * host's choice online, otherwise the player's setting.
+ */
+function matchArena(st: ReturnType<typeof useGameStore.getState>): ArenaId {
+  if (st.tournament) return venueFor(STAGE_OF[st.tournament.bout]);
+  if (st.versus?.kind === 'online') return toArenaId(st.versus.arena);
+  return toArenaId(st.settings.arena);
 }
 
 function SessionDriver({ input, input2, onReady }: { input: InputManager; input2: InputManager | null; onReady: (s: GameSession) => void }) {
@@ -53,6 +65,7 @@ function SessionDriver({ input, input2, onReady }: { input: InputManager; input2
       ...(tournament ? { characters: [tournament.fighter, tournament.opponent] as [typeof tournament.fighter, typeof tournament.opponent] } : {}),
       playerBelt: st.progress.belt,
       activity: st.activity,
+      arena: matchArena(st),
       ...(versus
         ? {
             opponent: versus.kind,
@@ -212,7 +225,7 @@ export function MatchScreen() {
       </Canvas>
       {loading && (
         <div className="loading">
-          <p className="eyebrow">{mode === 'training' ? 'Training' : tournamentBout ? `The Dojang Open · No. ${tournamentBout.number}` : mode === 'competitive' ? 'Competitive sparring' : 'Arcade sparring'}</p>
+          <p className="eyebrow">{mode === 'training' ? 'Training' : tournamentBout ? `The Dojang Open · No. ${tournamentBout.number} · ${STAGE_NAME[STAGE_OF[tournamentBout.bout]]} · ${ARENA_INFO[venueFor(STAGE_OF[tournamentBout.bout])].name}` : mode === 'competitive' ? 'Competitive sparring' : 'Arcade sparring'}</p>
           <p className="enter">Entering the dojang</p>
           <i className="line" aria-hidden />
         </div>

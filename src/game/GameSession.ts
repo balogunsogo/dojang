@@ -12,7 +12,7 @@ import { type NetMsg, Rollback } from './netplay/Rollback';
 import { PerfMonitor } from './perf/PerfMonitor';
 import { ReplayRecorder } from './replay/recorder';
 import { type BeltColor, CHARACTERS, nextFighter, type CharacterDef, type CharacterId, type CharacterInstance, createCharacter, loadFighterAsset } from './render/characterFactory';
-import { buildDojang, type DojangHandle } from './render/Dojang';
+import { applyArena, buildArena, toArenaId, type ArenaHandle, type ArenaId } from './render/arenas';
 import { Effects } from './render/Effects';
 import { DynamicResolution, type QualityProfile } from './render/quality';
 import { CompetitiveRules } from './rules/competitive/CompetitiveRules';
@@ -75,6 +75,8 @@ export interface SessionOptions {
   netHold?: () => boolean;
   /** Player names shown on the HUD (couch / online). */
   names?: [string, string];
+  /** Cosmetic arena (Phase 13). Never enters the simulation; unknown or missing → the Dojang. */
+  arena?: ArenaId;
   callbacks: SessionCallbacks;
 }
 
@@ -110,7 +112,10 @@ export class GameSession {
   private readonly o: SessionOptions;
   private chars: CharacterInstance[] = [];
   private anims: FighterAnimator[] = [];
-  private env: DojangHandle | null = null;
+  private env: ArenaHandle | null = null;
+  private restoreArena: (() => void) | null = null;
+  /** The arena this session shows (presentation only). */
+  readonly arena: ArenaId;
   private fx: Effects | null = null;
   private acc = 0;
   private prev: [Prev, Prev] = [
@@ -148,6 +153,7 @@ export class GameSession {
   constructor(o: SessionOptions) {
     this.o = o;
     this.me = o.me ?? 0;
+    this.arena = toArenaId(o.arena);
     const pc = o.playerCharacter ?? 'jae';
     // Default opponent: the next fighter in roster order (any of the six can be either corner).
     const ids = o.characters ?? [pc, nextFighter(pc)];
@@ -188,6 +194,7 @@ export class GameSession {
       online: this.o.opponent === 'online',
       couch: this.o.opponent === 'local',
       boundary: this.world.rules.boundary,
+      arena: this.arena,
     });
     this.o.callbacks.onRecorder?.(r);
     return r;
@@ -206,8 +213,9 @@ export class GameSession {
 
   async init() {
     const gltf = await loadFighterAsset();
-    this.env = buildDojang(this.o.quality);
+    this.env = buildArena(this.arena, this.o.quality);
     this.o.scene.add(this.env.group);
+    this.restoreArena = applyArena(this.o.scene, this.o.gl, this.env);
     const corners = ['chung', 'hong'] as const;
     for (let i = 0; i < 2; i++) {
       const belt: BeltColor = this.beltOf(i as 0 | 1);
@@ -724,6 +732,8 @@ export class GameSession {
     audio.setAmbient(false);
     for (const a of this.anims) a.dispose();
     for (const c of this.chars) c.dispose();
+    this.restoreArena?.();
+    this.restoreArena = null;
     this.env?.dispose();
     this.fx?.dispose();
     this.chars = [];

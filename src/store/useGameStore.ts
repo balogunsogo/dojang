@@ -1,4 +1,5 @@
 import type { CoachTip, InputScheme } from '../game/training/Coach';
+import { toArenaId, type ArenaId } from '../game/render/arenas/ids';
 import { create } from 'zustand';
 import type { Difficulty } from '../game/ai/AIController';
 import type { MatchPhase } from '../game/combat/CombatWorld';
@@ -59,6 +60,8 @@ export interface Versus {
   host?: boolean;
   /** Online: changes on every new match (rebuilds the session). */
   matchId?: number;
+  /** Online: the host's arena (from MatchCfg). Couch matches use settings.arena. */
+  arena?: ArenaId;
 }
 
 export interface HudState {
@@ -125,6 +128,8 @@ export interface Settings {
   menuScene: boolean;
   /** Automatic coaching tips during training (the Hint action always works). */
   trainingTips: boolean;
+  /** Arena for Sparring, Training, couch and hosted online matches (Phase 13, cosmetic). */
+  arena: ArenaId;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -147,9 +152,21 @@ export const DEFAULT_SETTINGS: Settings = {
   muted: false,
   menuScene: true,
   trainingTips: true,
+  arena: 'dojang',
 };
 
 const SETTINGS_KEY = 'dojang.settings.v1';
+
+/**
+ * A stored settings object → current settings. Missing keys take their
+ * defaults (an existing save gets arena 'dojang'); an unknown arena id
+ * (for example from a newer build) falls back to the Dojang.
+ */
+export function migrateSettings(saved: unknown, def: Settings = DEFAULT_SETTINGS): Settings {
+  const s = { ...def, ...(saved && typeof saved === 'object' ? (saved as Partial<Settings>) : {}) };
+  s.arena = toArenaId(s.arena);
+  return s;
+}
 
 function loadSettings(): Settings {
   const def: Settings = { ...DEFAULT_SETTINGS };
@@ -161,7 +178,7 @@ function loadSettings(): Settings {
   }
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    if (raw) return { ...def, ...JSON.parse(raw) };
+    if (raw) return migrateSettings(JSON.parse(raw), def);
   } catch {
     /* storage unavailable (private mode): defaults */
   }

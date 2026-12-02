@@ -7,7 +7,7 @@ import { useGameStore } from '../store/useGameStore';
 import { useTournament } from '../store/useTournament';
 import { CHARACTERS } from '../game/render/characterFactory';
 import { type Bout, nextPlayerBout, type OpenBracket, opponentIn, PLAYER_PATH, playerResult, seedOf, STAGE_NAME, STAGE_OF, STAGE_PLURAL } from '../game/tournament/tournament';
-import { dash, fname, roundsLine, sideOf, winnerScore } from './Tournament';
+import { dash, fname, roundsLine, sideOf, venueIn, winnerScore } from './Tournament';
 import { WatchReplay } from './Replay';
 import { useReplay } from '../store/useReplay';
 import { useNet } from './Friend';
@@ -453,7 +453,7 @@ function OpenResult({ session }: { session: GameSession }) {
           {nb && nextOpp && (
             <div className="open-next" data-testid="open-next">
               <p className="group-label">
-                Next · {STAGE_NAME[nextStage]} · bout {nextStage === 'sf' ? 2 : 3} of 3
+                Next · {STAGE_NAME[nextStage]} · {venueIn(nextStage)}
               </p>
               <p className="pair">
                 <span className="corner-tag chung">{fname(o.fighter)}</span> <span className="v">v</span> <span className="corner-tag hong end">{fname(nextOpp)}</span>

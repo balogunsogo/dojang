@@ -17,6 +17,7 @@
  *   continues each fighter's last state (a KO fall, a victory) for display
  *   only, marked `synthFrom`; no outcome is invented.
  */
+import type { ArenaId } from '../render/arenas/ids';
 import type { CombatEvent, CombatWorld } from '../combat/CombatWorld';
 import { TICK_HZ } from '../config';
 import type { AttackKind } from '../input/actions';
@@ -68,6 +69,8 @@ export interface ReplayMeta {
   online: boolean;
   couch: boolean;
   boundary?: number;
+  /** Arena the match was played in (Phase 13). Missing or unknown → the Dojang. */
+  arena?: ArenaId;
   /** Where the replay returns to (set by the UI). */
   origin?: unknown;
 }

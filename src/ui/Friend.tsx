@@ -3,6 +3,8 @@ import { type InputKind, type MatchCfg, net, onlineEnabled } from '../game/netpl
 import { loadFighterAsset, CHARACTERS, type CharacterId, isCharacterId, nextFighter, ROSTER } from '../game/render/characterFactory';
 import { isTouchDevice } from '../game/render/quality';
 import { type MenuPanel, useGameStore } from '../store/useGameStore';
+import { ArenaPicker } from './ArenaPicker';
+import { ARENA_INFO, hostArena } from '../game/render/arenas/ids';
 import { BeltMarker, GroupLabel, OptionGroup, OptionRow, PrimaryButton, QuietButton, ScreenShell, Segmented } from './kit';
 
 export const useNet = () => useSyncExternalStore(net.subscribe, net.getState);
@@ -91,6 +93,7 @@ export function FriendSetup({ onBack, leave, go }: { onBack(): void; leave(fn: (
   const rounds = useGameStore((s) => s.settings.compRoundSeconds);
   const online = onlineEnabled();
   const [where, setWhere] = useState<'couch' | 'online'>('couch');
+  const arena = useGameStore((s) => s.settings.arena);
   const [cfg, setCfg] = useState<MatchCfg>({ mode: 'arcade', round: rounds });
   const [p2, setP2] = useState<CharacterId>(nextFighter(progress.fighter));
   const [nick, setNick] = useState(loadNick);
@@ -113,7 +116,7 @@ export function FriendSetup({ onBack, leave, go }: { onBack(): void; leave(fn: (
     });
   const host = () => {
     saveNick(cleanNick(nick));
-    net.host(me(), cfg);
+    net.host(me(), { ...cfg, arena });
     go('online');
   };
   const join = () => {
@@ -127,6 +130,7 @@ export function FriendSetup({ onBack, leave, go }: { onBack(): void; leave(fn: (
       title="Play a friend"
       titleId="t-friend"
       onBack={onBack}
+      className={where === 'couch' ? 'has-arena' : ''}
       footer={
         where === 'couch' ? (
           <PrimaryButton onClick={startCouch} hint="Enter" testid="start-couch">
@@ -160,6 +164,7 @@ export function FriendSetup({ onBack, leave, go }: { onBack(): void; leave(fn: (
           <p className="body-copy">
             Player 1 is <strong>{CHARACTERS[progress.fighter].name}</strong> in the blue corner (change it in Choose fighter). Only player 1’s progress is saved; a win counts toward the yellow belt.
           </p>
+          <ArenaPicker value={arena} onChange={(v) => useGameStore.getState().updateSettings({ arena: v })} />
           <GroupLabel>Controls</GroupLabel>
           <ul className="caption couch-keys">
             <li>Two gamepads: one each.</li>
@@ -274,6 +279,7 @@ export function OnlineLobby({ onBack }: { onBack(): void }) {
   return (
     <ScreenShell
       title={countdown ? `Starting in ${countdown}` : host ? 'Your room' : 'Room'}
+      className={host ? 'has-arena' : ''}
       titleId="t-lobby"
       context={s.code ? `Room ${s.code}` : undefined}
       onBack={leaveRoom}
@@ -342,13 +348,43 @@ export function OnlineLobby({ onBack }: { onBack(): void }) {
       <FighterPick value={s.me.fighter} onChange={(fighter) => net.updateMe({ fighter, ready: false })} group="online-fighter" />
       <GroupLabel>Rules {host ? '' : '(set by the host)'}</GroupLabel>
       {host ? (
-        <RulesPick cfg={s.cfg} onChange={(c) => net.setCfg(c)} />
+        <>
+          <RulesPick cfg={s.cfg} onChange={(c) => net.setCfg(c)} />
+          <ArenaPicker
+            value={hostArena(s.cfg.arena).id}
+            onChange={(arena) => {
+              net.setCfg({ arena });
+              useGameStore.getState().updateSettings({ arena });
+            }}
+          />
+        </>
       ) : (
-        <p className="body-copy">
-          {s.cfg.mode === 'competitive' ? `Competitive · ${s.cfg.round / 60 === 1 ? '1:00' : s.cfg.round === 90 ? '1:30' : '2:00'} rounds` : 'Arcade'}
-        </p>
+        <>
+          <p className="body-copy">
+            {s.cfg.mode === 'competitive' ? `Competitive · ${s.cfg.round / 60 === 1 ? '1:00' : s.cfg.round === 90 ? '1:30' : '2:00'} rounds` : 'Arcade'}
+          </p>
+          <GuestArenaLine value={s.cfg.arena} />
+        </>
       )}
     </ScreenShell>
+  );
+}
+
+/** Online guest: the host's arena, read-only. */
+function GuestArenaLine({ value }: { value: unknown }) {
+  const { id, known } = hostArena(value);
+  return (
+    <p className="body-copy arena-line" data-testid="guest-arena">
+      {known ? (
+        <>
+          Arena · <b>{ARENA_INFO[id].name}</b> · the host’s choice
+        </>
+      ) : (
+        <>
+          Arena · <b>{ARENA_INFO[id].name}</b> (your version doesn’t have the host’s arena)
+        </>
+      )}
+    </p>
   );
 }
 
@@ -376,6 +412,7 @@ export function useOnlineMatchStarter() {
         me,
         host: s.role === 'host',
         matchId: s.matchId,
+        arena: hostArena(s.cfg.arena).id,
       },
       s.cfg.mode,
     );

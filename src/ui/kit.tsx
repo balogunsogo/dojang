@@ -345,6 +345,10 @@ export function usePadButton(handler: (b: PadButton) => void) {
 }
 
 export function useGamepadNav(onBack?: () => void) {
+  // Read through a ref: a new onBack on every render must not restart the poll
+  // (a restart forgets which buttons were held, so one held press repeated).
+  const backRef = useRef(onBack);
+  backRef.current = onBack;
   useEffect(() => {
     let raf = 0;
     let prev: Record<string, boolean> = {};
@@ -400,7 +404,7 @@ export function useGamepadNav(onBack?: () => void) {
         repeatAt = t + (prev.left || prev.right ? 140 : 380);
       }
       if (now.a && !prev.a) (document.activeElement as HTMLElement | null)?.click();
-      if (now.b && !prev.b) onBack?.();
+      if (now.b && !prev.b) backRef.current?.();
       // Screen-specific buttons (the Dojang Open: Y abandons, LB / RB switch bracket stages).
       for (const k of ['y', 'lb', 'rb'] as const) if (now[k] && !prev[k]) window.dispatchEvent(new CustomEvent<PadButton>('dojang:pad', { detail: k }));
       prev = now;
@@ -415,5 +419,5 @@ export function useGamepadNav(onBack?: () => void) {
       window.removeEventListener('gamepadconnected', start);
       cancelAnimationFrame(raf);
     };
-  }, [onBack]);
+  }, []);
 }

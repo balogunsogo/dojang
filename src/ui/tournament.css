@@ -296,3 +296,26 @@
 @media (max-height: 700px) and (orientation: portrait) {
   .open-bracket.pager.portrait .pager-head .btn-back { margin-bottom: 3vh; }
 }
+
+/* ── Phase 13: the Open travels (venue per stage) ───────────────── */
+.open-road { margin: var(--s4) 0 var(--s5); }
+.open-road .group-label { margin: 0 0 var(--s2); }
+.open-road ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.road-row { position: relative; display: grid; grid-template-columns: 104px 96px minmax(0, 1fr); align-items: center; gap: var(--s3); }
+.road-row .stage { font-size: 0.875rem; color: var(--muted); }
+.road-row img { display: block; width: 96px; height: 54px; object-fit: cover; border-radius: var(--radius); box-shadow: 0 0 0 1px rgb(239 230 216 / .18); }
+.road-row .venue { display: flex; flex-direction: column; min-width: 0; }
+.road-row .nm { font-size: 0.9375rem; font-weight: 600; color: var(--fg); }
+.road-row .line { font-size: 0.8125rem; line-height: 1.125rem; color: var(--muted); }
+.road-row.next::before { content: ''; position: absolute; left: -15px; top: 50%; width: 10px; height: 2px; margin-top: -1px; background: var(--brass); }
+.open-tree .col-v { display: block; margin-top: 2px; font-size: 0.75rem; line-height: 1rem; font-weight: 400; color: var(--muted); }
+.open-tree .col-v.next { color: var(--fg); }
+.path-row .venue { font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
+.path-row.future .venue, .path-row.out .venue { color: var(--faint); }
+.pager-venue { grid-column: 1 / -1; margin: 0; font-size: 0.75rem; line-height: 1rem; color: var(--muted); }
+.pager-venue.next { color: var(--fg); }
+@media (max-height: 500px) and (orientation: landscape), (max-width: 599px) and (orientation: portrait) {
+  .open-road { margin: var(--s3) 0 var(--s4); }
+  .road-row { grid-template-columns: 92px 72px minmax(0, 1fr); gap: var(--s2); }
+  .road-row img { width: 72px; height: 40px; }
+}
