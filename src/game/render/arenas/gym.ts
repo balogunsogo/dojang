@@ -173,15 +173,16 @@ export function buildGym(q: QualityProfile): ArenaHandle {
     for (const p of PILASTERS[s]) place(0.35, H, 0.3, p, H / 2, 0.15, '#cfc9bd');
     place(0.35, H, 0.35, R - 0.175, H / 2, 0.175, '#cfc9bd');
   }
-  // Steel trusses every 2.8 m and an exposed duct.
+  // Steel trusses every 2.8 m and an exposed duct, all at or above 4.18 m (as the Dojang's beams):
+  // the gameplay camera can rise to its 4.2 m clamp.
   for (let k = -2; k <= 2; k++) {
-    parts.push(box(R * 2, 0.18, 0.12, 0, H - 0.1, k * 2.8, '#5a5e63'));
-    parts.push(box(R * 2, 0.08, 0.08, 0, H - 0.55, k * 2.8, '#5a5e63'));
-    for (let x = -R + 1; x < R; x += 1.4) parts.push(box(0.05, 0.5, 0.05, x, H - 0.32, k * 2.8, '#5a5e63', 0, 0, 0.6));
+    parts.push(box(R * 2, 0.16, 0.12, 0, H - 0.08, k * 2.8, '#5a5e63'));
+    parts.push(box(R * 2, 0.07, 0.08, 0, H - 0.285, k * 2.8, '#5a5e63'));
+    for (let x = -R + 1; x < R; x += 1.4) parts.push(box(0.04, 0.2, 0.04, x, H - 0.18, k * 2.8, '#5a5e63', 0, 0, 0.6));
   }
-  const duct = new THREE.CylinderGeometry(0.32, 0.32, R * 2, 12);
+  const duct = new THREE.CylinderGeometry(0.15, 0.15, R * 2, 12);
   duct.rotateZ(Math.PI / 2);
-  duct.translate(0, H - 0.65, 3.8);
+  duct.translate(0, H - 0.17, 4.9);
   parts.push(paint(duct, '#a7abb0'));
 
   // Back wall (−z): hogu and helmet shelves, kicking-paddle rack.
@@ -200,7 +201,7 @@ export function buildGym(q: QualityProfile): ArenaHandle {
   }
   // Freestanding bags in the +x / −z corner (footprints beyond 6.4 m).
   for (const z of [-6.2, -4.9]) {
-    parts.push(cyl(0.38, 0.4, 0.5, 6.8, 0.25, z, '#1c1c1c', 14), cyl(0.2, 0.22, 1.2, 6.8, 1.1, z, '#2f2f2f', 12), cyl(0.22, 0.22, 0.12, 6.8, 1.75, z, '#b8322c', 12));
+    parts.push(cyl(0.38, 0.38, 0.5, 6.82, 0.25, z, '#1c1c1c', 14), cyl(0.2, 0.22, 1.2, 6.82, 1.1, z, '#2f2f2f', 12), cyl(0.22, 0.22, 0.12, 6.82, 1.75, z, '#b8322c', 12));
   }
   // −x wall: plastic chairs, a bench and kit bags.
   for (let k = 0; k < 4; k++) {
@@ -208,7 +209,7 @@ export function buildGym(q: QualityProfile): ArenaHandle {
     parts.push(box(0.46, 0.05, 0.44, -R + 0.5, 0.45, z, '#2f5d8a'), box(0.05, 0.42, 0.44, -R + 0.28, 0.68, z, '#2f5d8a'), box(0.42, 0.44, 0.04, -R + 0.5, 0.22, z, '#333333'));
   }
   parts.push(box(0.45, 0.06, 2.4, -R + 0.45, 0.45, -2.2, '#a0784e'), box(0.4, 0.42, 0.06, -R + 0.45, 0.22, -3.2, '#333333'), box(0.4, 0.42, 0.06, -R + 0.45, 0.22, -1.2, '#333333'));
-  parts.push(box(0.6, 0.3, 0.32, -R + 0.5, 0.15, 4.3, '#1d2a3a'), box(0.5, 0.28, 0.3, -R + 0.45, 0.14, 5.0, '#3a1f1d'));
+  parts.push(box(0.32, 0.3, 0.6, -R + 0.45, 0.15, 4.3, '#1d2a3a'), box(0.3, 0.28, 0.5, -R + 0.45, 0.14, 5.0, '#3a1f1d'));
   // +x: water cooler, and the folded-mat stack (12.5 cm: the one object inside the band).
   parts.push(box(0.36, 1.0, 0.36, 6.75, 0.5, 5.6, '#e8e6e0'), cyl(0.15, 0.15, 0.42, 6.75, 1.21, 5.6, '#7fb1d6', 10));
   for (let k = 0; k < 5; k++) parts.push(box(1.0, 0.025, 1.0, 5.9, 0.0125 + k * 0.025, 3.6, k % 2 ? '#5f6d55' : '#9aa093'));
