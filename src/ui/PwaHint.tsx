@@ -10,6 +10,15 @@ export const isStandalone = () =>
   window.matchMedia?.('(display-mode: fullscreen)').matches ||
   (navigator as unknown as { standalone?: boolean }).standalone === true;
 
+/** Running inside another page's iframe (the itch.io embed): installing would add that page, not the game. */
+const isFramed = () => {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+};
+
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 /** Touch is the main way this device is used (phones and tablets, not touchscreen laptops). */
@@ -42,7 +51,7 @@ export function PwaHint() {
     window.addEventListener('beforeinstallprompt', on);
     return () => window.removeEventListener('beforeinstallprompt', on);
   }, []);
-  if (dismissed || isStandalone()) return null;
+  if (dismissed || isStandalone() || isFramed()) return null;
   if (!touchFirst() && !evt) return null;
   const p = platform();
   return (
