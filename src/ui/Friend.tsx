@@ -261,7 +261,18 @@ export function OnlineLobby({ onBack }: { onBack(): void }) {
     try {
       if (navigator.share && isTouchDevice()) await navigator.share({ title: 'DOJANG', text: 'Spar with me in DOJANG', url });
       else {
-        await navigator.clipboard.writeText(url);
+        // Embedded (itch.io) frames may not be allowed the Clipboard API: copy through a text field instead.
+        await navigator.clipboard.writeText(url).catch(() => {
+          const t = document.createElement('textarea');
+          t.value = url;
+          t.setAttribute('readonly', '');
+          t.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+          document.body.append(t);
+          t.select();
+          const ok = document.execCommand('copy');
+          t.remove();
+          if (!ok) throw new Error('copy failed');
+        });
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1500);
       }

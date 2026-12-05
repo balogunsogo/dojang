@@ -5,3 +5,5 @@ dist
 test-results
 artifacts/screens/tmp
 tsconfig.tsbuildinfo
+dist-itch
+release

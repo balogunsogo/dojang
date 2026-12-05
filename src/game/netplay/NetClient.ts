@@ -6,6 +6,8 @@ import type { NetMsg } from './Rollback';
 
 /** Multiplayer server (a Cloudflare Worker). Online play is hidden when unset. */
 export const NET_URL = (import.meta.env.VITE_NET_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+/** Optional base for invite links (set for embedded builds such as itch.io). */
+const INVITE_URL = (import.meta.env.VITE_INVITE_URL as string | undefined) ?? '';
 /** Both players must run the same build (the simulation must match exactly). */
 export const BUILD_ID: string = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev';
 
@@ -201,7 +203,8 @@ export class NetClient {
   }
 
   inviteLink() {
-    const u = new URL(location.href);
+    // An embedded build (itch.io) points invites at the website, not at its own iframe URL.
+    const u = new URL(INVITE_URL || location.href);
     u.search = `?room=${this.state.code}`;
     u.hash = '';
     return u.toString();
