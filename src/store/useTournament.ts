@@ -9,17 +9,16 @@ import {
   finishOpen,
   fixturesDue,
   isComplete,
-  loadTournament,
   newSeed,
   nextPlayerBout,
   type OpenBracket,
   opponentIn,
   type RoundSeconds,
-  saveTournament,
   type TournamentSave,
   walkover,
 } from '../game/tournament/tournament';
 import { useGameStore } from './useGameStore';
+import { profile } from '../game/profile/profile';
 
 /** Batch budget for AI-only fixtures (handoff 3.3: "say 2 s"). */
 const SIM_BUDGET_MS = 2000;
@@ -68,15 +67,17 @@ interface TournamentStore {
 
 const stats = (id: CharacterId) => CHARACTERS[id].stats;
 
+/** Record what changed (an Open entered or finished) for the current owner, and publish the folded save. */
 function persist(save: TournamentSave) {
-  const ok = saveTournament(save);
-  useTournament.setState({ save, saveUnavailable: !ok });
+  const p = profile();
+  const ok = p.commitTournament(useTournament.getState().save, save);
+  useTournament.setState({ save: p.tournament(), saveUnavailable: !ok });
 }
 
 let resolving: Promise<void> | null = null;
 
 export const useTournament = create<TournamentStore>((set, get) => ({
-  save: loadTournament(),
+  save: profile().tournament(),
   saveUnavailable: false,
   busy: false,
   lastOutcome: null,
@@ -177,6 +178,12 @@ export function bracketInView(s: { save: TournamentSave; review: number | null }
   if (s.review !== null) return s.save.history.find((h) => h.number === s.review) ?? null;
   return s.save.active ?? s.save.history[0] ?? null;
 }
+
+// The Open changed outside a game action (sync, sign-in, sign-out): publish it.
+profile().subscribe(() => {
+  const next = profile().tournament();
+  if (JSON.stringify(useTournament.getState().save) !== JSON.stringify(next)) useTournament.setState({ save: next });
+});
 
 // After a refresh mid-way (a bout saved but its fixtures not yet decided), finish them.
 if (typeof window !== 'undefined') {
