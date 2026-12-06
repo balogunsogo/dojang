@@ -19,6 +19,7 @@ import {
 } from '../game/tournament/tournament';
 import { useGameStore } from './useGameStore';
 import { profile } from '../game/profile/profile';
+import type { MatchMetrics } from '../game/profile/types';
 
 /** Batch budget for AI-only fixtures (handoff 3.3: "say 2 s"). */
 const SIM_BUDGET_MS = 2000;
@@ -55,7 +56,7 @@ interface TournamentStore {
   /** Start the player's next bout as a Competitive match. */
   startBout(): boolean;
   /** Record the player's bout (exactly once), then decide what is due. */
-  finishBout(won: boolean, rounds: [number, number][], score: [number, number]): Promise<boolean>;
+  finishBout(won: boolean, rounds: [number, number][], score: [number, number], metrics?: MatchMetrics): Promise<boolean>;
   abandon(): Promise<void>;
   /** Decide AI-only fixtures that are due (also on load, after a refresh mid-way). */
   resolveDue(abandoned?: boolean): Promise<void>;
@@ -101,7 +102,7 @@ export const useTournament = create<TournamentStore>((set, get) => ({
     return true;
   },
 
-  finishBout: async (won, rounds, score) => {
+  finishBout: async (won, rounds, score, metrics) => {
     const t = useGameStore.getState().tournament;
     const o = get().save.active;
     if (!t || !o || o.number !== t.number) return false;
@@ -120,7 +121,7 @@ export const useTournament = create<TournamentStore>((set, get) => ({
     set({ busy: true, lastOutcome: { number: o.number, bout: t.bout, won } });
     // Save the bout first, then count it once toward the ordinary match record.
     persist({ ...get().save, active: next });
-    useGameStore.getState().recordMatchResult(won);
+    useGameStore.getState().recordMatchResult(won, metrics);
     await get().resolveDue();
     set({ busy: false });
     return true;
