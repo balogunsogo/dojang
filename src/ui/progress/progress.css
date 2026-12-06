@@ -15,7 +15,7 @@
 .section-tabs button.on { color: var(--fg); box-shadow: inset 0 -2px 0 var(--fg); }
 .section-tabs .short { display: none; }
 .section-panel { padding-top: var(--s5); }
-.section-panel .group-label:first-child { margin-top: 0; }
+.section-panel > .group-label:first-child { margin-top: 0; }
 .lead-line { margin: 0 0 var(--s4); max-width: 72ch; font-size: 0.875rem; line-height: 1.25rem; color: var(--muted); }
 
 /* Overview */
