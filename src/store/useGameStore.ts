@@ -19,6 +19,12 @@ export type MenuPanel =
   | 'training'
   | 'fighter'
   | 'progress'
+  // Phase 14: sign-in and account (lazy-loaded screens)
+  | 'connect'
+  | 'code'
+  | 'authReturn'
+  | 'merge'
+  | 'account'
   | 'settings'
   | 'controls'
   | 'friend'

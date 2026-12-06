@@ -525,3 +525,17 @@ kbd.pad { font-family: var(--font-ui); letter-spacing: 0; }
 .arena-line { margin: var(--s4) 0 0; }
 .arena-line b { color: var(--fg); font-weight: 600; }
 .screen.split .col-detail > .group-label { margin-top: var(--s5); }
+
+/* ── Phase 14: save status (mark + words; never a pill) ───────────── */
+.save-status { display: inline-flex; align-items: center; gap: 7px; font-size: 0.875rem; line-height: 1.25rem; color: var(--muted); white-space: nowrap; }
+.save-status .mark { position: relative; flex: none; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--muted); transition: background-color var(--t-fast), border-color var(--t-fast); }
+.save-status.s-synced { color: var(--fg); }
+.save-status.s-synced .mark { background: var(--fg); border-color: var(--fg); }
+.save-status.s-failed { color: var(--warn); }
+.save-status.s-failed .mark { background: var(--warn); border-color: var(--warn); }
+.save-status.s-waiting .mark { background: linear-gradient(90deg, var(--muted) 50%, transparent 50%); }
+.save-status.s-syncing .mark { border-color: rgb(239 230 216 / .3); border-top-color: var(--fg); animation: save-spin 1s linear infinite; }
+.save-status .suffix { color: var(--muted); }
+@keyframes save-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .save-status.s-syncing .mark { animation: none; } }
+.home-foot .player .sep, .identity .sep { color: var(--faint); }
