@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Account — sign-out confirmation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@300;400;500&amp;family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&amp;family=IBM+Plex+Sans+KR:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#15120F}
+a{color:#A99F90;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;text-shadow:inherit}
+input{font:inherit}
+td,th{padding:8px 14px 8px 0;border-bottom:1px solid rgba(239,230,216,0.08);text-align:left;vertical-align:top;font-weight:400}
+th{font-size:12px;font-weight:600;color:#A99F90}
+
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 900px; overflow: hidden; background: #15120F; color: #EFE6D8; font-family: 'IBM Plex Sans', 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,0.45)">
+<img src="/_blob/3df49087ec2604318de972dacc5049fa" alt="" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover"><div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: linear-gradient(90deg, rgba(21,18,15,0.9) 0%, rgba(21,18,15,0.78) 34%, rgba(21,18,15,0) 60%)"></div>
+<div style="position: absolute; left: 96px; top: 56px; bottom: 56px; width: 560px; display: flex; flex-direction: column"><button type="button" style="align-self: flex-start; display: flex; align-items: center; gap: 10px; height: 44px; font-size: 15px; font-weight: 500; color: #A99F90"><span aria-hidden="true">←</span>Progress</button>
+  <h1 style="margin: 4px 0 0; font-family: 'Hahmlet', 'Noto Serif KR', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 52px">Account</h1>
+  <div style="margin-top: 22px"><div style="display: grid; grid-template-columns: 180px 1fr; gap: 16px; padding: 12px 0; box-shadow: inset 0 -1px 0 rgba(239,230,216,0.08); font-size: 15px"><span style="color: #A99F90">Signed in as</span><span>amara.okafor@gmail.com</span></div><div style="display: grid; grid-template-columns: 180px 1fr; gap: 16px; padding: 12px 0; box-shadow: inset 0 -1px 0 rgba(239,230,216,0.08); font-size: 15px"><span style="color: #A99F90">Sign-in method</span><span>Google</span></div><div style="display: grid; grid-template-columns: 180px 1fr; gap: 16px; padding: 12px 0; box-shadow: inset 0 -1px 0 rgba(239,230,216,0.08); font-size: 15px"><span style="color: #A99F90">Save status</span><span><span role="status" style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: #A99F90"><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #A99F90; background: linear-gradient(90deg, #A99F90 50%, transparent 50%); flex: none"></span><span>Waiting to sync</span><span style="color: #A99F90"> · 2 changes waiting</span></span></span></div></div>
+  <div role="alertdialog" aria-labelledby="so-q" style="margin-top: 22px; display: flex; flex-direction: column; gap: 10px; padding-top: 16px; box-shadow: inset 0 1px 0 rgba(239,230,216,0.12)">
+    <p id="so-q" style="margin: 0; font-size: 15px; line-height: 22px"><strong style="font-weight: 600">Sign out of amara.okafor@gmail.com?</strong> <span style="color: #A99F90">You’ll play as a new guest on this device. Your progress stays in your account and comes back when you sign in.</span></p>
+    <p style="margin: 0; font-size: 14px; line-height: 20px; color: #E07A5F">2 changes haven’t synced yet. They stay on this device and sync next time you sign in here.</p>
+    <label style="display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px"><span style="width: 18px; height: 18px; box-shadow: inset 0 0 0 1.5px #A99F90; border-radius: 2px"></span>Also remove my progress from this device (shared computer)</label>
+    <div style="display: flex; gap: 28px"><button type="button" style="min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; color: #EFE6D8">Sign out</button><button type="button" style="min-height: 44px; font-size: 16px; font-weight: 500; outline: 1.5px solid #C9A062; outline-offset: 3px">Stay signed in</button></div>
+  </div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
