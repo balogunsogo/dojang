@@ -547,7 +547,7 @@ if (runs('training')) {
   check('training: menu shows the new belt', /Yellow/.test(chip ?? ''), chip);
   await page.reload();
   await page.waitForSelector('[data-testid=current-fighter]');
-  const after = await page.evaluate(() => JSON.parse(localStorage.getItem('dojang.progress.v1')));
+  const after = await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('dojang.owner.v1')).owner; const d = JSON.parse(localStorage.getItem('dojang.device.v1') || '{}'); return { ...JSON.parse(localStorage.getItem(`dojang.profile.${o}.v2`)).view.progress, fighter: d.fighter }; });
   const chip2 = await page.textContent('[data-testid=current-fighter]');
   check('training: reload keeps belt, fighter and completed activities', after.belt === 'yellow' && after.fighter === 'hana' && after.completed.includes('body10') && after.completed.includes('combo-front-round') && /Yellow/.test(chip2 ?? '') && /Park Ha-na/.test(await page.textContent('[data-testid=current-fighter]')), JSON.stringify({ belt: after.belt, fighter: after.fighter, completed: after.completed }));
   if (shots) await page.screenshot({ path: `${shots}/menu-home.jpg`, type: 'jpeg', quality: 80 });

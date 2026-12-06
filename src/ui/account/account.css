@@ -65,10 +65,10 @@
 
 /* Phone landscape: code in two columns (text left, cells and Verify right). */
 @media (max-height: 500px) and (orientation: landscape) {
-  .auth-screen .screen-head { display: flex; align-items: center; gap: var(--s2); }
-  .auth-screen .screen-head .btn-back { width: 44px; min-height: 44px; justify-content: center; margin: 0 0 0 -10px; }
-  .auth-screen .screen-head .btn-back .lbl { display: none; }
-  .auth-screen .screen-head .title { margin: 0; }
+  :is(.auth-screen, .account-screen, .merge-screen) .screen-head { display: flex; align-items: center; gap: var(--s2); }
+  :is(.auth-screen, .account-screen, .merge-screen) .screen-head .btn-back { width: 44px; min-height: 44px; justify-content: center; margin: 0 0 0 -10px; }
+  :is(.auth-screen, .account-screen, .merge-screen) .screen-head .btn-back .lbl { display: none; }
+  :is(.auth-screen, .account-screen, .merge-screen) .screen-head .title { margin: 0; }
   .auth-form { margin-top: var(--s3); }
   .screen.code-screen { width: min(100%, calc(744px + 2 * var(--edge))); }
   .code-screen .screen-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s5); align-items: start; }

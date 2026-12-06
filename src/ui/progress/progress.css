@@ -81,10 +81,11 @@
 
 /* Tablet (1024–1279): numerals in one row; the save block beside the next milestone. */
 @media (max-width: 1279px) and (min-width: 600px) and (min-height: 501px) {
-  .overview { grid-template-columns: minmax(0, 1fr) 260px; grid-template-areas: 'nums nums' 'main save'; }
+  .overview { grid-template-columns: minmax(0, 1fr) 260px; grid-template-areas: 'nums nums' 'label save' 'mile save'; grid-template-rows: auto auto 1fr; }
   .ov-main { display: contents; }
   .numerals { grid-area: nums; }
-  .ov-main > .group-label, .ov-main > .milestone { grid-column: 1; }
+  .ov-main > .group-label { grid-area: label; margin-top: 0; }
+  .ov-main > .milestone { grid-area: mile; }
 }
 
 /* Phone landscape (≤ 500 px tall): compact header, 14 px tabs, numerals in a row. */
@@ -96,7 +97,7 @@
   .progress-screen .screen-head .title { margin: 0; }
   .identity { margin: var(--s1) 0 0; font-size: 0.875rem; }
   .section-tabs { margin-top: var(--s3); gap: var(--s4); }
-  .section-tabs button { min-height: 40px; font-size: 0.875rem; }
+  .section-tabs button { min-height: 44px; font-size: 0.875rem; }
   .section-panel { padding-top: var(--s3); }
   .numeral .n { font-size: 1.5rem; line-height: 2rem; }
   .overview { grid-template-columns: minmax(0, 1fr) 240px; column-gap: var(--s5); }

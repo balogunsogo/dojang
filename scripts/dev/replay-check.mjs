@@ -26,7 +26,8 @@ async function open(vp = { width: 1280, height: 800 }, o = {}) {
   p.on('pageerror', (e) => errors.push(e.message));
   return p;
 }
-const progress = (p) => p.evaluate(() => localStorage.getItem('dojang.progress.v1'));
+// Phase 14: progress lives in the current owner's profile (dojang.progress.v1 is the frozen legacy source).
+const progress = (p) => p.evaluate(() => { const o = JSON.parse(localStorage.getItem('dojang.owner.v1')).owner; const d = JSON.parse(localStorage.getItem('dojang.device.v1') || '{}'); return { ...JSON.parse(localStorage.getItem(`dojang.profile.${o}.v2`)).view.progress, fighter: d.fighter }; }).then((x) => JSON.stringify(x));
 /** A real kick: square the fighters up at kicking range and press the keys. */
 async function kick(p, key = 'KeyL', head = true) {
   await p.evaluate(() => { const [a, c] = window.__dojang.session.world.fighters; a.x = 0; a.z = -0.55; a.yaw = 0; c.x = 0; c.z = 0.55; c.yaw = Math.PI; a.stamina = 100; });
