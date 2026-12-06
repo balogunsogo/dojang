@@ -539,3 +539,8 @@ kbd.pad { font-family: var(--font-ui); letter-spacing: 0; }
 @keyframes save-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .save-status.s-syncing .mark { animation: none; } }
 .home-foot .player .sep, .identity .sep { color: var(--faint); }
+/* Phase 14: milestone invitation (a hairline above, quiet actions only). */
+.milestone-invite { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.milestone-invite .invite-title { margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--fg); }
+.milestone-invite .caption { margin: var(--s1) 0 0; }
+.milestone-invite .foot-row { margin-top: var(--s2); gap: 0 var(--s5); }
