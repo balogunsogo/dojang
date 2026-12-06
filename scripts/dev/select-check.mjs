@@ -26,7 +26,8 @@ const open = async (viewport, extra = {}) => {
   await p.waitForSelector('[data-testid=open-fighter]', { timeout: 30000 });
   return p;
 };
-const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('dojang.progress.v1')).fighter);
+// Phase 14: the fighter choice is a device setting (dojang.device.v1).
+const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('dojang.device.v1') || '{}').fighter);
 const checked = (p) => p.evaluate(() => document.querySelector('.roster input:checked')?.value);
 
 // Desktop, keyboard.

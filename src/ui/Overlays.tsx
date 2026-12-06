@@ -13,6 +13,7 @@ import { useReplay } from '../store/useReplay';
 import { useNet } from './Friend';
 import { BackButton, BeltMarker, Hints, Menu as MenuList, PrimaryButton, QuietButton, useGamepadNav } from './kit';
 import { SettingsPanel } from './SettingsPanel';
+import { MilestoneInvite } from './MilestoneInvite';
 
 const OPP_BELT = { easy: 'White belt', normal: 'Red belt', hard: 'Black belt' } as const;
 const fmtClock = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
@@ -148,7 +149,7 @@ export function PauseMenu({ session }: { session: GameSession }) {
 }
 
 /** Inline promotion feedback for results and training summaries. */
-export function PromotionNote() {
+export function PromotionNote({ invite = true }: { invite?: boolean } = {}) {
   const belt = useGameStore((s) => s.promotion);
   const progress = useGameStore((s) => s.progress);
   useEffect(() => {
@@ -168,6 +169,7 @@ export function PromotionNote() {
         It now appears on your dobok.
         {nb ? ` Next: ${nb} belt — ${firstReq ? firstReq.label.charAt(0).toLowerCase() + firstReq.label.slice(1) : 'all requirements met'}.` : ' Every milestone in this version is complete.'}
       </p>
+      {invite && <MilestoneInvite trigger="promotion" first={belt === 'yellow'} />}
     </div>
   );
 }

@@ -27,6 +27,7 @@ import { bracketInView, useTournament } from '../store/useTournament';
 import { BackButton, BeltMarker, GroupLabel, OptionGroup, OptionRow, PrimaryButton, QuietButton, ScreenShell, Segmented, usePadButton } from './kit';
 import { DIFFS, LEVEL_BELT, LEVEL_NAME } from './levels';
 import { PromotionNote } from './Overlays';
+import { MilestoneInvite } from './MilestoneInvite';
 import './tournament.css';
 import { ARENA_THUMBS } from './ArenaPicker';
 import { ARENA_INFO, type ArenaId } from '../game/render/arenas/ids';
@@ -943,7 +944,8 @@ export function Champion({ go }: { go(p: MenuPanel): void }) {
           })}
         </ol>
         <p className="champ-record">Your Open record: {record}.</p>
-        {promotion && <PromotionNote />}
+        {promotion && <PromotionNote invite={titles !== 1} />}
+        <MilestoneInvite trigger="championship" first={titles === 1} />
         <div className="actions row" ref={primaryRef}>
           <PrimaryButton onClick={() => exit('tournament')} hint="Enter" testid="new-open">
             Enter a new Open

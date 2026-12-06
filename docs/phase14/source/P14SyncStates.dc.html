@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Save status states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@300;400;500&amp;family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&amp;family=IBM+Plex+Sans+KR:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#15120F}
+a{color:#A99F90;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;text-shadow:inherit}
+input{font:inherit}
+td,th{padding:8px 14px 8px 0;border-bottom:1px solid rgba(239,230,216,0.08);text-align:left;vertical-align:top;font-weight:400}
+th{font-size:12px;font-weight:600;color:#A99F90}
+
+</style>
+</helmet>
+<div style="position: relative; width: 1400px; height: 900px; overflow: hidden; background: #15120F; color: #EFE6D8; font-family: 'IBM Plex Sans', 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif; text-shadow: none">
+
+<div style="position: absolute; left: 80px; top: 64px; right: 80px"><span style="font-size: 13px; font-weight: 600; color: #A99F90">Phase 14 · round 1 — for review</span>
+    <h1 style="margin: 6px 0 0; font-family: 'Hahmlet', 'Noto Serif KR', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 52px">Save status: five honest states</h1><p style="margin: 10px 0 0; font-size: 16px; line-height: 24px; max-width: 1100px">One small status line, used on the Home footer and in Progress. It never appears during a match, never opens a dialog, and only says “Saved across devices” after the server confirms the save.</p></div>
+  <div style="position: absolute; left: 80px; top: 230px; width: 1240px"><div style="display: grid; grid-template-columns: 260px 1fr 220px; gap: 24px; align-items: center; min-height: 56px; box-shadow: inset 0 -1px 0 rgba(239,230,216,0.08)"><span role="status" style="display: inline-flex; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; color: #A99F90"><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #A99F90; flex: none"></span><span>Saved on this device</span></span><span style="font-size: 14px; line-height: 20px">Guest. Everything is on this device.</span><span style="font-size: 13px; color: #A99F90">Home footer, Progress</span></div><div style="display: grid; grid-template-columns: 260px 1fr 220px; gap: 24px; align-items: center; min-height: 56px; box-shadow: inset 0 -1px 0 rgba(239,230,216,0.08)"><span role="status" style="display: inline-flex; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; color: #A99F90"><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(239,230,216,0.25); border-top: 1.5px solid #EFE6D8; box-sizing: border-box; flex: none"></span><span>Syncing…</span></span><span style="font-size: 14px; line-height: 20px">Connected; a save is on its way. Shown only while it takes longer than 1 s.</span><span style="font-size: 13px; color: #A99F90">Progress only</span></div><div style="display: grid; grid-template-columns: 260px 1fr 220px; gap: 24px; align-items: center; min-height: 56px; box-shadow: inset 0 -1px 0 rgba(239,230,216,0.08)"><span role="status" style="display: inline-flex; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; color: #EFE6D8"><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #EFE6D8; flex: none"></span><span>Saved across devices</span></span><span style="font-size: 14px; line-height: 20px">The server confirmed the latest save. Never shown before that.</span><span style="font-size: 13px; color: #A99F90">Home footer, Progress</span></div><div style="display: grid; grid-template-columns: 260px 1fr 220px; gap: 24px; align-items: center; min-height: 56px; box-shadow: inset 0 -1px 0 rgba(239,230,216,0.08)"><span role="status" style="display: inline-flex; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; color: #A99F90"><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #A99F90; background: linear-gradient(90deg, #A99F90 50%, transparent 50%); flex: none"></span><span>Waiting to sync</span></span><span style="font-size: 14px; line-height: 20px">Connected but offline, or a save is queued. Progress is safe on this device.</span><span style="font-size: 13px; color: #A99F90">Home footer, Progress</span></div><div style="display: grid; grid-template-columns: 260px 1fr 220px; gap: 24px; align-items: center; min-height: 56px; box-shadow: inset 0 -1px 0 rgba(239,230,216,0.08)"><span role="status" style="display: inline-flex; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; color: #E07A5F"><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #E07A5F; flex: none"></span><span>Could not sync</span></span><span style="font-size: 14px; line-height: 20px">The server refused or kept failing after retries. Shows Retry and a plain reason.</span><span style="font-size: 13px; color: #A99F90">Home footer, Progress, Account</span></div></div>
+  <div style="position: absolute; left: 80px; top: 560px; width: 1240px; display: grid; grid-template-columns: 1fr 1fr; gap: 56px">
+    <div><h2 style="margin: 0px 0 10px; font-size: 17px; font-weight: 600">Offline (connected player)</h2><div style="display: flex; flex-direction: column; gap: 6px; padding: 18px 0; box-shadow: inset 0 1px 0 rgba(239,230,216,0.12)"><span role="status" style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: #A99F90"><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #A99F90; background: linear-gradient(90deg, #A99F90 50%, transparent 50%); flex: none"></span><span>Waiting to sync</span><span style="color: #A99F90"> · last synced 2 hours ago</span></span><p style="margin: 0; font-size: 14px; line-height: 21px; color: #A99F90">You’re offline. Your progress is saved on this device and will sync when you’re back online.</p></div><p style="margin: 4px 0 0; font-size: 14px; line-height: 20px; color: #A99F90; max-width: 52ch">No modal, no toast in a match. Matches, training and The Open carry on; every save goes to this device first and queues for the server.</p></div>
+    <div><h2 style="margin: 0px 0 10px; font-size: 17px; font-weight: 600">Could not sync</h2><div style="display: flex; flex-direction: column; gap: 6px; padding: 18px 0; box-shadow: inset 0 1px 0 rgba(239,230,216,0.12)"><span role="status" style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: #E07A5F"><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #E07A5F; flex: none"></span><span>Could not sync</span><span style="color: #A99F90"> · 3 changes waiting</span></span><p style="margin: 0; font-size: 14px; line-height: 21px; color: #A99F90">The save service didn’t respond. Your progress is safe on this device.</p><div><button type="button" style="min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; color: #EFE6D8">Retry now</button></div></div><p style="margin: 4px 0 0; font-size: 14px; line-height: 20px; color: #A99F90; max-width: 52ch">Automatic retries back off (5 s, 30 s, 2 min, then every 10 min). Retry now tries immediately.</p></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

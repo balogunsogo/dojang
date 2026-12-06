@@ -24,6 +24,11 @@ const SHOT: Record<MenuPanel, MenuShot> = {
   prematch: 'spar',
   champion: 'fighter',
   openHistory: 'spar',
+  connect: 'progress',
+  code: 'progress',
+  authReturn: 'progress',
+  merge: 'progress',
+  account: 'progress',
 };
 
 /**
