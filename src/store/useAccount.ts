@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { isUser, type OwnerRecord } from '../game/profile/local';
 import { profile } from '../game/profile/profile';
 import { type SaveStatusKind, saveStatus, type SyncFacts } from '../game/profile/status';
+import { useGameStore } from './useGameStore';
 
 /**
  * Account and save status for the UI. Guests never load the cloud code: the
@@ -67,3 +68,11 @@ export const useAccount = create<AccountStore>((set, get) => {
 });
 
 profile().subscribe(() => useAccount.getState().refresh());
+
+// Startup: a Google redirect back shows “Signing you in”; a signed-in player resumes syncing in the
+// background (the cloud code loads lazily; play never waits for it).
+if (typeof window !== 'undefined' && typeof location !== 'undefined') {
+  const q = new URLSearchParams(location.search);
+  if (q.get('auth') === 'return') useGameStore.setState({ menuPanel: 'authReturn' });
+  else if (isUser(profile().owner.owner)) setTimeout(() => void import('./accountFlow').then((m) => m.resume()), 0);
+}

@@ -71,9 +71,11 @@ export interface SyncMeta {
   openVersion: number;
   /** Baselines uploaded for this account (install ids). */
   uploadedBaselines: string[];
+  /** The active Open changed here and hasn't been written to open_state yet. */
+  openDirty: boolean;
 }
 
-export const emptySyncMeta = (): SyncMeta => ({ cursor: null, lastSyncedAt: null, openVersion: 0, uploadedBaselines: [] });
+export const emptySyncMeta = (): SyncMeta => ({ cursor: null, lastSyncedAt: null, openVersion: 0, uploadedBaselines: [], openDirty: false });
 
 export interface OwnerData {
   events: ProgressEvent[];

@@ -15,6 +15,7 @@ const offline = () => typeof navigator !== 'undefined' && navigator.onLine === f
 
 function mapError(e: unknown, fallback: CloudError['kind'] = 'unavailable'): CloudError {
   if (e instanceof CloudError) return e;
+  if (e && typeof e === 'object' && (e as { name?: string }).name === 'Error' && typeof (e as { kind?: unknown }).kind === 'string') return e as CloudError;
   const err = e as { status?: number; code?: string; message?: string; name?: string };
   if (offline() || err?.name === 'AuthRetryableFetchError' || /fetch|network/i.test(err?.message ?? '')) return new CloudError('offline', err?.message);
   if (err?.status === 429 || err?.code === 'over_email_send_rate_limit' || err?.code === 'over_request_rate_limit') return new CloudError('rate', err?.message);

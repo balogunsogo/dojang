@@ -3,7 +3,7 @@ import { loadProgress, type Progress } from '../progress/progress';
 import { type ActiveOpen, loadTournament, type TournamentSave } from '../tournament/tournament';
 import { applyEvent, baselineFromV1, fold, unearnedAchievements } from './fold';
 import { uuid } from './ids';
-import { browserKV, type KV, LocalStore, newGuest, type OwnerData, type OwnerRecord, type SyncMeta } from './local';
+import { browserKV, isUser, type KV, LocalStore, newGuest, type OwnerData, type OwnerRecord, type SyncMeta } from './local';
 import type { Baseline, EventKind, EventPayloads, ProfileView, ProgressEvent } from './types';
 
 /**
@@ -111,6 +111,7 @@ export class Profile {
 
   setActive(active: ActiveOpen | null) {
     this.active = active;
+    if (isUser(this.owner.owner)) this.sync.openDirty = true;
     this.persist();
   }
 
@@ -156,6 +157,7 @@ export class Profile {
     if (rec && !prev.history.some((h) => h.number === rec.number && h.finishedAt === rec.finishedAt)) {
       this.events.push(this.makeEvent('open.finished', { record: rec, install: this.installId }));
     }
+    if (JSON.stringify(this.active) !== JSON.stringify(next.active) && isUser(this.owner.owner)) this.sync.openDirty = true;
     this.active = next.active;
     this.refold();
     const ok = this.persist();

@@ -24,6 +24,12 @@ export class CloudError extends Error {
   }
 }
 
+/** The kind of a cloud error (by shape, so it survives module reloads and bundling). */
+export function errorKind(e: unknown): CloudErrorKind {
+  const k = e && typeof e === 'object' ? (e as { kind?: unknown }).kind : undefined;
+  return typeof k === 'string' ? (k as CloudErrorKind) : 'unavailable';
+}
+
 export interface ServerEvent extends ProgressEvent {
   receivedAt: string;
 }

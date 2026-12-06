@@ -11,7 +11,14 @@ import { SaveStatus } from './SaveStatus';
 
 // Phase 14 screens load on demand, so the guest startup bundle doesn't carry them.
 const ProgressScreen = lazy(() => import('./progress/ProgressScreen'));
+const screens = () => import('./account/AccountScreens');
+const Connect = lazy(() => screens().then((m) => ({ default: m.Connect })));
+const Code = lazy(() => screens().then((m) => ({ default: m.Code })));
+const AuthReturn = lazy(() => screens().then((m) => ({ default: m.AuthReturn })));
+const Merge = lazy(() => screens().then((m) => ({ default: m.Merge })));
+const Account = lazy(() => screens().then((m) => ({ default: m.Account })));
 import { useAccount } from '../store/useAccount';
+import { isUser } from '../game/profile/local';
 import { BeltMarker, GroupLabel, Hints, Menu as MenuList, type MenuEntry, OptionGroup, OptionRow, PrimaryButton, ScreenShell, Segmented, useGamepadNav, Wordmark } from './kit';
 import { MenuBackdrop, prefersReducedMotion } from './MenuBackdrop';
 import { DIFFS } from './levels';
@@ -86,8 +93,26 @@ export function Menu() {
       go(from);
     } else home();
   };
-  const back = panel === 'prematch' ? () => go('bracket') : panel === 'openHistory' ? () => go('tournament') : panel === 'fighter' ? fighterBack : home;
+  const toProgress = () => {
+    audio.back();
+    go('progress');
+  };
+  const back =
+    panel === 'prematch'
+      ? () => go('bracket')
+      : panel === 'openHistory'
+        ? () => go('tournament')
+        : panel === 'fighter'
+          ? fighterBack
+          : panel === 'code'
+            ? () => go('connect')
+            : panel === 'connect' || panel === 'account'
+              ? toProgress
+              : panel === 'merge' || panel === 'authReturn'
+                ? undefined
+                : home;
   useGamepadNav(panel === 'home' ? undefined : back);
+
   return (
     <div className={`menu-root ${panel === 'home' ? 'at-home' : 'at-screen'} panel-${panel} ${leaving ? 'leaving' : ''}`}>
       <MenuBackdrop />
@@ -109,6 +134,13 @@ export function Menu() {
             <ProgressScreen onBack={home} go={go} />
           </Suspense>
         )}
+        <Suspense fallback={null}>
+          {panel === 'connect' && <Connect />}
+          {panel === 'code' && <Code />}
+          {panel === 'authReturn' && <AuthReturn />}
+          {panel === 'merge' && <Merge />}
+          {panel === 'account' && <Account />}
+        </Suspense>
         {(panel === 'settings' || panel === 'controls') && <SettingsScreen onBack={home} />}
       </main>
     </div>
@@ -511,7 +543,7 @@ function SettingsScreen({ onBack }: { onBack(): void }) {
         />
       }
     >
-      <SettingsPanel onControls={() => go('controls')} />
+      <SettingsPanel onControls={() => go('controls')} onAccount={() => go(isUser(useAccount.getState().owner.owner) ? 'account' : 'connect')} />
     </ScreenShell>
   );
 }
