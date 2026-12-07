@@ -1,13 +1,25 @@
-import { type KeyboardEvent as ReactKeyboardEvent, useState } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, lazy, Suspense, useState } from 'react';
 import type { Difficulty } from '../game/ai/AIController';
 import { audio } from '../game/audio/AudioEngine';
-import { BELT_ORDER, BELT_REQUIREMENTS, nextBelt, type Progress } from '../game/progress/progress';
+import { BELT_REQUIREMENTS, nextBelt, type Progress } from '../game/progress/progress';
 import { CHARACTERS, type CharacterId, ROSTER } from '../game/render/characterFactory';
 import { isTouchDevice } from '../game/render/quality';
 import { ACTIVITIES, activityById, type Activity } from '../game/training/activities';
 import { type MenuPanel, useGameStore } from '../store/useGameStore';
 import { ArenaPicker } from './ArenaPicker';
-import { BeltMarker, GroupLabel, Hints, Menu as MenuList, type MenuEntry, OptionGroup, OptionRow, PrimaryButton, QuietButton, ScreenShell, Segmented, useGamepadNav, Wordmark } from './kit';
+import { SaveStatus } from './SaveStatus';
+
+// Phase 14 screens load on demand, so the guest startup bundle doesn't carry them.
+const ProgressScreen = lazy(() => import('./progress/ProgressScreen'));
+const screens = () => import('./account/AccountScreens');
+const Connect = lazy(() => screens().then((m) => ({ default: m.Connect })));
+const Code = lazy(() => screens().then((m) => ({ default: m.Code })));
+const AuthReturn = lazy(() => screens().then((m) => ({ default: m.AuthReturn })));
+const Merge = lazy(() => screens().then((m) => ({ default: m.Merge })));
+const Account = lazy(() => screens().then((m) => ({ default: m.Account })));
+import { useAccount } from '../store/useAccount';
+import { isUser } from '../game/profile/local';
+import { BeltMarker, GroupLabel, Hints, Menu as MenuList, type MenuEntry, OptionGroup, OptionRow, PrimaryButton, ScreenShell, Segmented, useGamepadNav, Wordmark } from './kit';
 import { MenuBackdrop, prefersReducedMotion } from './MenuBackdrop';
 import { DIFFS } from './levels';
 import { PwaHint } from './PwaHint';
@@ -17,7 +29,6 @@ import { useTournament } from '../store/useTournament';
 import { ControlsReference, SettingsPanel } from './SettingsPanel';
 
 
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 function goFullscreenOnTouch() {
   if (isTouchDevice() && document.documentElement.requestFullscreen && !document.fullscreenElement) {
@@ -82,8 +93,26 @@ export function Menu() {
       go(from);
     } else home();
   };
-  const back = panel === 'prematch' ? () => go('bracket') : panel === 'openHistory' ? () => go('tournament') : panel === 'fighter' ? fighterBack : home;
+  const toProgress = () => {
+    audio.back();
+    go('progress');
+  };
+  const back =
+    panel === 'prematch'
+      ? () => go('bracket')
+      : panel === 'openHistory'
+        ? () => go('tournament')
+        : panel === 'fighter'
+          ? fighterBack
+          : panel === 'code'
+            ? () => go('connect')
+            : panel === 'connect' || panel === 'account'
+              ? toProgress
+              : panel === 'merge' || panel === 'authReturn'
+                ? undefined
+                : home;
   useGamepadNav(panel === 'home' ? undefined : back);
+
   return (
     <div className={`menu-root ${panel === 'home' ? 'at-home' : 'at-screen'} panel-${panel} ${leaving ? 'leaving' : ''}`}>
       <MenuBackdrop />
@@ -100,7 +129,18 @@ export function Menu() {
         {panel === 'prematch' && <PreMatch go={go} leave={leave} />}
         {panel === 'champion' && <Champion go={go} />}
         {panel === 'openHistory' && <OpenHistory go={go} />}
-        {panel === 'progress' && <BeltProgression onBack={home} go={go} />}
+        {panel === 'progress' && (
+          <Suspense fallback={null}>
+            <ProgressScreen onBack={home} go={go} />
+          </Suspense>
+        )}
+        <Suspense fallback={null}>
+          {panel === 'connect' && <Connect />}
+          {panel === 'code' && <Code />}
+          {panel === 'authReturn' && <AuthReturn />}
+          {panel === 'merge' && <Merge />}
+          {panel === 'account' && <Account />}
+        </Suspense>
         {(panel === 'settings' || panel === 'controls') && <SettingsScreen onBack={home} />}
       </main>
     </div>
@@ -111,6 +151,7 @@ export function Menu() {
 function Home({ go }: { go: (p: MenuPanel) => void }) {
   const progress = useGameStore((s) => s.progress);
   const saveFailed = useGameStore((s) => s.saveFailed);
+  const saveState = useAccount((s) => s.status);
   const tournament = useTournament();
   const c = CHARACTERS[progress.fighter];
   const started = progress.completed.length > 0 || Object.keys(progress.records).length > 0;
@@ -137,7 +178,7 @@ function Home({ go }: { go: (p: MenuPanel) => void }) {
     {
       id: 'progress',
       tier: 2,
-      label: 'Belt progression',
+      label: 'Progress',
       description: nb ? `${reqs.filter((r) => r.done(progress)).length} of ${reqs.length} toward ${nb} belt` : 'Every milestone complete',
       testid: 'open-progress',
       onSelect: () => go('progress'),
@@ -166,6 +207,14 @@ function Home({ go }: { go: (p: MenuPanel) => void }) {
             {c.hangul}
           </span>
           <BeltMarker belt={progress.belt} />
+          {!saveFailed && (
+            <>
+              <span className="sep" aria-hidden>
+                ·
+              </span>
+              <SaveStatus status={saveState} testid="home-save-status" />
+            </>
+          )}
         </p>
         <Hints
           items={[
@@ -469,86 +518,6 @@ function FighterSelect({ onBack, go }: { onBack(): void; go(p: MenuPanel): void 
   );
 }
 
-/* ── Belt progression ──────────────────────────────────────────────── */
-/** Parse a requirement status like "2/4" into a fraction for the bar. */
-function fraction(status: string, done: boolean) {
-  if (done) return 1;
-  const m = /^(\d+)\s*\/\s*(\d+)$/.exec(status);
-  return m ? Number(m[1]) / Number(m[2]) : 0;
-}
-
-function BeltProgression({ onBack, go }: { onBack(): void; go(p: MenuPanel): void }) {
-  const progress = useGameStore((s) => s.progress);
-  const reset = useGameStore((s) => s.resetProgress);
-  const idx = BELT_ORDER.indexOf(progress.belt);
-  const c = CHARACTERS[progress.fighter];
-  return (
-    <ScreenShell
-      title="Belt progression"
-      titleId="t-belts"
-      onBack={onBack}
-      footer={
-        <div className="foot-row">
-          <QuietButton onClick={() => go('training')}>Go to training</QuietButton>
-          <QuietButton
-            className="danger"
-            onClick={() => {
-              if (confirm('Reset belt, records and match history? Your fighter choice and settings are kept.')) reset();
-            }}
-          >
-            Reset progress
-          </QuietButton>
-        </div>
-      }
-    >
-      <p className="body-copy">
-        <strong>{c.name}</strong>{' '}
-        <span lang="ko" className="ko">
-          {c.hangul}
-        </span>{' '}
-        · progress is saved on this device
-      </p>
-      <ol className="belt-ladder" aria-label="Belts">
-        {BELT_ORDER.map((b, i) => {
-          const state = i < idx ? 'earned' : i === idx ? 'current' : i === idx + 1 ? 'next' : 'locked';
-          const reqs = i > 0 ? BELT_REQUIREMENTS[b as 'yellow' | 'green'] : [];
-          return (
-            <li key={b} className={state} aria-current={state === 'current' ? 'step' : undefined}>
-              <BeltMarker belt={b} label={false} className="big" />
-              <div className="belt-text">
-                <span className="name">{cap(b)} belt</span>
-                <span className="desc">
-                  {state === 'earned' ? 'Earned' : state === 'current' ? 'Current belt' : state === 'next' ? 'Next milestone' : `Locked — reach ${BELT_ORDER[i - 1]} belt first`}
-                </span>
-                {state === 'next' && (
-                  <ul className="reqs" data-testid="belt-reqs">
-                    {reqs.map((r) => {
-                      const ok = r.done(progress);
-                      const st = r.status(progress);
-                      return (
-                        <li key={r.id} className={ok ? 'ok' : ''}>
-                          <span className="req-label">{r.label}</span>
-                          <span className="req-status">{ok ? 'Done' : st}</span>
-                          <span className="bar" aria-hidden>
-                            <i style={{ width: `${fraction(st, ok) * 100}%` }} />
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="caption">
-        {progress.matches.played} matches · {progress.matches.won} wins · {progress.completed.length} training activities completed. Belts are gameplay milestones inspired by Taekwondo training, not an official grading.
-      </p>
-    </ScreenShell>
-  );
-}
-
 /* ── Settings & controls ───────────────────────────────────────────── */
 function SettingsScreen({ onBack }: { onBack(): void }) {
   const panel = useGameStore((s) => s.menuPanel);
@@ -574,7 +543,7 @@ function SettingsScreen({ onBack }: { onBack(): void }) {
         />
       }
     >
-      <SettingsPanel onControls={() => go('controls')} />
+      <SettingsPanel onControls={() => go('controls')} onAccount={() => go(isUser(useAccount.getState().owner.owner) ? 'account' : 'connect')} />
     </ScreenShell>
   );
 }

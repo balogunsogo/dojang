@@ -85,11 +85,11 @@ function SessionDriver({ input, input2, onReady }: { input: InputManager; input2
         // Replay capture: the newest match's recorder replaces the previous highlights.
         onRecorder: (r) => useReplay.getState().adopt(r),
         onMatchEnd: (won) => {
-          if (!tournament) return useGameStore.getState().recordMatchResult(won);
+          if (!tournament) return useGameStore.getState().recordMatchResult(won, session.metrics.result());
           // The Open records the bout (once) and counts it toward the match record.
           const hist = session.competitive?.history ?? [];
           const rounds = hist.map((h) => [h.stats[0].points, h.stats[1].points] as [number, number]);
-          void useTournament.getState().finishBout(won, rounds, [session.world.roundWins[0], session.world.roundWins[1]]);
+          void useTournament.getState().finishBout(won, rounds, [session.world.roundWins[0], session.world.roundWins[1]], session.metrics.result());
         },
         onCoach: (tip, scheme) => useGameStore.getState().setCoach(tip, scheme),
         onHud: (h) => useGameStore.getState().setHud(h),

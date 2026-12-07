@@ -11,7 +11,7 @@ const pct = (v: number) => `${Math.round(v * 100)}`;
  * main menu (two columns on desktop) and the pause menu (`compact`: the
  * in-match subset, one column). Everything applies immediately and saves.
  */
-export function SettingsPanel({ compact = false, onControls }: { compact?: boolean; onControls?: () => void }) {
+export function SettingsPanel({ compact = false, onControls, onAccount }: { compact?: boolean; onControls?: () => void; onAccount?: () => void }) {
   const s = useGameStore((st) => st.settings);
   const update = useGameStore((st) => st.updateSettings);
   const set = <K extends keyof Settings>(k: K) => (v: Settings[K]) => update({ [k]: v } as Partial<Settings>);
@@ -89,8 +89,10 @@ export function SettingsPanel({ compact = false, onControls }: { compact?: boole
         {!compact && (
           <section className="about">
             <GroupLabel>About</GroupLabel>
+            {onAccount && <SettingLink label="Account" onClick={onAccount} testid="settings-account" />}
             <p className="caption">Inspired by Taekwondo — not an official rules reference or grading. Character: CC0 Quaternius mannequin; techniques are original procedural animation.</p>
             <p className="caption">Online play: your nickname, fighter and belt are shared with your friend. Matches connect your two devices directly, which lets each of you see the other’s IP address; if a direct link fails, game traffic goes through our server instead. Nothing is stored after the room closes.</p>
+            <p className="caption">Accounts are optional. If you connect one, DOJANG stores your email (from sign-in), your progression events (matches, training, Opens, belts, achievements) and a random id for each device, so your progress can follow you. Settings and your fighter choice stay on each device.</p>
           </section>
         )}
       </div>

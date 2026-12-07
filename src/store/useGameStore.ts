@@ -7,18 +7,9 @@ import type { PerfSnapshot } from '../game/perf/PerfMonitor';
 import type { QualitySetting } from '../game/render/quality';
 import type { CharacterId } from '../game/render/characterFactory';
 import type { BoutId, RoundSeconds } from '../game/tournament/tournament';
-import {
-  type Belt,
-  checkPromotion,
-  loadProgress,
-  type Progress,
-  recordFriendMatch,
-  recordMatch,
-  recordTraining,
-  saveProgress,
-  defaultProgress,
-  type TrainingResult,
-} from '../game/progress/progress';
+import { type Belt, checkPromotion, type Progress, type TrainingResult } from '../game/progress/progress';
+import { profile } from '../game/profile/profile';
+import type { EventKind, EventPayloads, MatchMetrics } from '../game/profile/types';
 import type { TrainingHud } from '../game/training/TrainingController';
 
 export type GameMode = 'arcade' | 'competitive' | 'training';
@@ -28,6 +19,12 @@ export type MenuPanel =
   | 'training'
   | 'fighter'
   | 'progress'
+  // Phase 14: sign-in and account (lazy-loaded screens)
+  | 'connect'
+  | 'code'
+  | 'authReturn'
+  | 'merge'
+  | 'account'
   | 'settings'
   | 'controls'
   | 'friend'
@@ -226,7 +223,8 @@ interface GameStore {
   setFighter(id: CharacterId): void;
   setTrainingHud(h: TrainingHud | null): void;
   finishTraining(r: TrainingResult): void;
-  recordMatchResult(won: boolean): void;
+  /** A finished match (from this device's player's side). Metrics are recorded from Phase 14 on. */
+  recordMatchResult(won: boolean, metrics?: MatchMetrics): void;
   clearPromotion(): void;
   resetProgress(): void;
   toMenu(panel?: MenuPanel): void;
@@ -242,11 +240,18 @@ interface GameStore {
 
 let toastId = 1;
 
-/** Apply progress, check for a belt promotion, and save. */
-function commitProgress(p: Progress) {
-  const { progress, promotedTo } = checkPromotion(p);
-  const ok = saveProgress(progress);
-  useGameStore.setState({ progress, saveFailed: !ok, ...(promotedTo ? { promotion: promotedTo } : {}) });
+/**
+ * Record one result for the current owner (an event, written locally
+ * first), check for a belt promotion as before, and publish the new
+ * progress. The v1 save is never written again (Phase 14 keeps it as the
+ * legacy source).
+ */
+function commitEvent<K extends EventKind>(kind: K, payload: EventPayloads[K]) {
+  const p = profile();
+  p.record(kind, payload);
+  const { promotedTo } = checkPromotion(p.progress());
+  if (promotedTo) p.record('belt.promoted', { belt: promotedTo });
+  useGameStore.setState({ progress: p.progress(), saveFailed: !p.ok, ...(promotedTo ? { promotion: promotedTo } : {}) });
 }
 
 export const useGameStore = create<GameStore>((set, get) => ({
@@ -260,7 +265,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   toasts: [],
   perf: null,
   settings: loadSettings(),
-  progress: loadProgress(),
+  progress: profile().progress(),
   saveFailed: false,
   activity: 'practice',
   trainingHud: null,
@@ -279,16 +284,30 @@ export const useGameStore = create<GameStore>((set, get) => ({
   startMatch: (difficulty, mode = 'arcade') => set({ screen: 'match', versus: null, tournament: null, difficulty, mode, paused: false, hud: null, toasts: [], trainingResult: null, trainingHud: null, promotion: null, coach: null }),
   startTraining: (activity) => set({ screen: 'match', versus: null, tournament: null, mode: 'training', activity, paused: false, hud: null, toasts: [], trainingResult: null, trainingHud: null, promotion: null, coach: null }),
   toMenu: (panel?: MenuPanel) => set({ screen: 'menu', menuPanel: typeof panel === 'string' ? panel : 'home', versus: null, tournament: null, paused: false, hud: null, toasts: [], trainingResult: null, trainingHud: null, promotion: null, coach: null }),
-  setFighter: (fighter) => commitProgress({ ...get().progress, fighter }),
+  setFighter: (fighter) => {
+    profile().setFighter(fighter);
+    set({ progress: profile().progress(), saveFailed: !profile().ok });
+  },
   setTrainingHud: (trainingHud) => set({ trainingHud }),
   finishTraining: (r) => {
     set({ trainingResult: r });
-    commitProgress(recordTraining(get().progress, r));
+    commitEvent('training.finished', { result: r });
   },
   // Friend matches: only this device's player 1 (or the online player) is recorded.
-  recordMatchResult: (won) => commitProgress(get().versus ? recordFriendMatch(get().progress, won) : recordMatch(get().progress, get().difficulty, won)),
+  recordMatchResult: (won, metrics) => {
+    const s = get();
+    const mode = s.mode === 'competitive' ? 'competitive' : 'arcade';
+    commitEvent('match.finished', {
+      mode,
+      vs: s.versus ? 'friend' : 'ai',
+      ...(s.versus ? {} : { difficulty: s.difficulty }),
+      won,
+      ...(s.tournament ? { open: s.tournament.number } : {}),
+      ...(metrics ? { metrics } : {}),
+    });
+  },
   clearPromotion: () => set({ promotion: null }),
-  resetProgress: () => commitProgress({ ...defaultProgress(), fighter: get().progress.fighter }),
+  resetProgress: () => commitEvent('progress.reset', {}),
   setPaused: (paused) => set({ paused }),
   requestPause: () => {
     const s = get();
@@ -314,3 +333,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set({ settings });
   },
 }));
+
+// Progress changed outside a game action (sync, sign-in, sign-out): publish it.
+profile().subscribe(() => {
+  const p = profile();
+  const cur = useGameStore.getState();
+  const next = p.progress();
+  if (JSON.stringify(cur.progress) !== JSON.stringify(next) || cur.saveFailed !== !p.ok) useGameStore.setState({ progress: next, saveFailed: !p.ok });
+});

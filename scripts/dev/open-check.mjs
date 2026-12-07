@@ -36,8 +36,16 @@ export async function open(viewport, o = {}) {
   if (o.menuScene !== false) await p.waitForSelector('.menu-backdrop.live', { timeout: 90000 }).catch(() => {});
   return p;
 }
-const save = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('dojang.tournament.v1') ?? 'null'));
-const progress = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('dojang.progress.v1')).matches);
+// Phase 14: the Open lives in the current owner's profile (dojang.tournament.v1 is the frozen legacy source).
+const save = (p) => p.evaluate(() => {
+  const o = JSON.parse(localStorage.getItem('dojang.owner.v1') ?? 'null')?.owner;
+  const s = o && JSON.parse(localStorage.getItem(`dojang.profile.${o}.v2`) ?? 'null');
+  if (!s) return null;
+  const t = s.view.tournament;
+  return { version: 1, nextNumber: Math.max(t.nextNumber, (s.active?.number ?? 0) + 1), active: s.active, history: t.history, totals: t.totals };
+});
+// Phase 14: progress lives in the current owner's profile (dojang.progress.v1 is the frozen legacy source).
+const progress = (p) => p.evaluate(() => { const o = JSON.parse(localStorage.getItem('dojang.owner.v1')).owner; const d = JSON.parse(localStorage.getItem('dojang.device.v1') || '{}'); return { ...JSON.parse(localStorage.getItem(`dojang.profile.${o}.v2`)).view.progress, fighter: d.fighter }; }).then((x) => x.matches);
 
 /** Play the current bout: per round [winnerCorner, playerPoints, opponentPoints]. */
 async function playOut(p, rounds) {

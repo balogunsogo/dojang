@@ -11,6 +11,7 @@ import { approachAngle, wrapAngle } from './math';
 import { type NetMsg, Rollback } from './netplay/Rollback';
 import { PerfMonitor } from './perf/PerfMonitor';
 import { ReplayRecorder } from './replay/recorder';
+import { MatchMetricsCollector } from './profile/metrics';
 import { type BeltColor, CHARACTERS, nextFighter, type CharacterDef, type CharacterId, type CharacterInstance, createCharacter, loadFighterAsset } from './render/characterFactory';
 import { applyArena, buildArena, toArenaId, type ArenaHandle, type ArenaId } from './render/arenas';
 import { Effects } from './render/Effects';
@@ -146,6 +147,8 @@ export class GameSession {
   private seenEvents = new Map<string, number>();
   /** Replay capture (observational: reads the world after each authoritative tick). */
   recorder: ReplayRecorder;
+  /** Phase 14 statistics for this device's player (observational; never feeds the simulation). */
+  metrics: MatchMetricsCollector = new MatchMetricsCollector(0, false);
   /** The replay viewer has the scene: live fighters and effects hidden, no camera or animation updates. */
   private held = false;
   private overFrame: number | null = null;
@@ -178,13 +181,17 @@ export class GameSession {
       this.net = net;
       o.net.onMessage = (m) => net.receive(m);
       // Replay: stage every simulated tick; commit only confirmed ones (see netFrame).
-      net.onSim = (f, w) => this.recorder.stage(f, w);
+      net.onSim = (f, w) => {
+        this.recorder.stage(f, w);
+        this.metrics.stage(f, w.events);
+      };
     }
     this.dynRes = new DynamicResolution(o.quality, window.devicePixelRatio || 1);
   }
 
   private newRecorder() {
     this.recorder?.dispose();
+    this.metrics = new MatchMetricsCollector(this.me ?? 0, this.o.mode === 'arcade');
     const r = new ReplayRecorder({
       ids: [this.defs[0].id, this.defs[1].id],
       belts: [this.beltOf(0), this.beltOf(1)],
@@ -395,6 +402,7 @@ export class GameSession {
         } else ai = this.training ? this.training.partnerIntent(w) : this.o.aiEnabled ? this.ai.think(w, o, p) : emptyIntent();
         w.step([pi, ai]);
         this.recorder.tick(w, w.events);
+        this.metrics.observe(w.events, w.tick);
         this.trainingTick();
         if (first) this.o.input.consumeEdges();
         if (first) this.o.input2?.consumeEdges();
@@ -496,7 +504,10 @@ export class GameSession {
     }
     if (steps === MAX_STEPS_PER_FRAME) this.acc = 0;
     // Replay: commit ticks once every input up to them is known and no correction is pending.
-    if (!net.pending) this.recorder.commitThrough(Math.min(net.remoteHead, net.frame - 1));
+    if (!net.pending) {
+      this.recorder.commitThrough(Math.min(net.remoteHead, net.frame - 1));
+      this.metrics.commitThrough(Math.min(net.remoteHead, net.frame - 1));
+    }
     net.flush();
     for (const { f, e } of net.events) {
       const who = 'fighter' in e ? e.fighter : 'attacker' in e ? e.attacker : '';
