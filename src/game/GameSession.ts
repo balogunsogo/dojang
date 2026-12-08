@@ -30,6 +30,8 @@ import type { PerfSnapshot } from './perf/PerfMonitor';
 export interface SessionCallbacks {
   onHud(h: HudState): void;
   onToast(t: Omit<Toast, 'id'>, ms?: number): void;
+  /** Polite screen-reader words (advanced drills: "Tell", then the outcome). */
+  onAnnounce?(text: string): void;
   onPerf(p: PerfSnapshot): void;
   onPauseToggle(): void;
   /** Training HUD snapshot (training mode only). */
@@ -119,6 +121,8 @@ export class GameSession {
   /** The arena this session shows (presentation only). */
   readonly arena: ArenaId;
   private fx: Effects | null = null;
+  /** OS reduced motion, read once: the Steady tell ring stays still. */
+  private readonly reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   private acc = 0;
   private prev: [Prev, Prev] = [
     { x: 0, z: 0, yaw: 0 },
@@ -476,7 +480,13 @@ export class GameSession {
     }
     if (this.training && this.fx) {
       const t = this.training;
-      this.fx.setTarget(t.finished ? null : t.ringTarget, o.x, o.z, o.yaw);
+      if (!t.script) this.fx.setTarget(t.finished ? null : t.ringTarget, o.x, o.z, o.yaw);
+      else {
+        // Phase 15: the Steady tell ring (static 1.35 under reduced motion or Reduce flashes), else the opening marker.
+        const k = t.tellRing;
+        if (k >= 0) this.fx.setTarget('body', o.x, o.z, o.yaw, 'tell', this.fx.reduced || this.reducedMotion ? 1.35 : k);
+        else this.fx.setTarget(t.finished ? null : t.ringTarget, o.x, o.z, o.yaw, 'opening');
+      }
     }
     this.fx?.update(dt, this.o.camera, w.fighters);
 
@@ -562,6 +572,12 @@ export class GameSession {
     const t = this.training;
     if (!t) return;
     t.update(this.world);
+    const sc = t.script;
+    // Phase 15: the tell (or an opening) sounds a tock and the partner's footstep; a feint sounds the same.
+    if (sc && (sc.cueStarted || sc.openStarted)) {
+      audio.tell(1);
+      this.o.callbacks.onAnnounce?.('Tell');
+    }
     if (this.coach) {
       this.coach.scheme = this.inputScheme();
       this.coach.tick(t, t.feedback, this.world);
@@ -577,7 +593,9 @@ export class GameSession {
       } else if (f.code === 'step') audio.trainHit(1);
       else if (f.code === 'rep') audio.comboDone();
       else if (!f.good && f.code !== 'timeup') audio.trainMiss();
-      this.o.callbacks.onToast({ text: f.text, sub: f.sub, side: null, kind: f.good ? 'score' : 'info' }, f.good ? 900 : 1100);
+      // Advanced outcomes show for 0.9 s (handoff §6.3) and are announced.
+      this.o.callbacks.onToast({ text: f.text, sub: f.sub, side: null, kind: f.good ? 'score' : 'info' }, sc ? 900 : f.good ? 900 : 1100);
+      if (sc) this.o.callbacks.onAnnounce?.(f.text);
     }
     t.feedback.length = 0;
     if (t.finished && !this.trainingReported) {

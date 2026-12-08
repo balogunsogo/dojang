@@ -19,6 +19,7 @@ import { RotatePrompt } from './RotatePrompt';
 import { TouchControls } from './TouchControls';
 import { TrainingHudView, TrainingSummary } from './Training';
 import { OnlineStatus } from './OnlineStatus';
+import { announce } from './announce';
 
 declare global {
   interface Window {
@@ -94,6 +95,7 @@ function SessionDriver({ input, input2, onReady }: { input: InputManager; input2
         onCoach: (tip, scheme) => useGameStore.getState().setCoach(tip, scheme),
         onHud: (h) => useGameStore.getState().setHud(h),
         onToast: (t, ms) => useGameStore.getState().pushToast(t, ms),
+        onAnnounce: announce,
         onPerf: (p) => useGameStore.getState().setPerf(p),
         onPauseToggle: () => {
           const s = useGameStore.getState();

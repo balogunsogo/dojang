@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 
+/** The training ring's look: today's target, the Steady tell cue, or the advanced opening marker. */
+export type RingStyle = 'core' | 'tell' | 'opening';
+const RING_FADE = 0.12;
+
 /**
  * Pooled impact effects (no allocation during play) and blob shadows used
  * when real-time shadows are disabled on low-end devices.
@@ -64,11 +68,23 @@ export class Effects {
   /** Training target marker (created on first use: one extra draw call in training only). */
   private target: THREE.Mesh | null = null;
   private targetPulse = 0;
+  private ringStyle: RingStyle = 'core';
+  /** Seconds left of the 120 ms fade-out of a tell or opening ring (0 = not fading). */
+  private ringFade = 0;
+  private readonly ringColors: Record<RingStyle, THREE.Color> = { core: new THREE.Color('#f4d35e'), tell: new THREE.Color('#e07a5f'), opening: new THREE.Color('#ffe27a') };
 
-  /** Show a pulsing target ring on the partner's head or trunk protector (null hides it). */
-  setTarget(zone: 'body' | 'head' | null, x: number, z: number, yaw: number) {
+  /**
+   * Show the target ring on the partner's head or trunk protector (null hides it).
+   * `core` is today's pulsing yellow ring. Phase 15: `tell` is the Steady coral
+   * cue ring (opacity 0.95, `scale` × the body size), `opening` the advanced
+   * opening marker (#FFE27A at 1.0, no pulse, head 0.95). Both fade over 120 ms
+   * when hidden. Same mesh and material: only the colour changes.
+   */
+  setTarget(zone: 'body' | 'head' | null, x: number, z: number, yaw: number, style: RingStyle = 'core', scale = 1) {
     if (!zone) {
-      if (this.target) this.target.visible = false;
+      if (!this.target?.visible) return;
+      if (this.ringStyle === 'core') this.target.visible = false;
+      else if (this.ringFade <= 0) this.ringFade = RING_FADE;
       return;
     }
     if (!this.target) {
@@ -79,10 +95,16 @@ export class Effects {
       this.target.renderOrder = 11;
       this.group.add(this.target);
     }
+    if (style !== this.ringStyle) {
+      this.ringStyle = style;
+      (this.target.material as THREE.MeshBasicMaterial).color.copy(this.ringColors[style]);
+    }
+    this.ringFade = 0;
     // Slightly in front of the partner, on the side facing the player.
     const fwd = 0.24;
     this.target.position.set(x + Math.sin(yaw) * fwd, zone === 'head' ? 1.6 : 1.12, z + Math.cos(yaw) * fwd);
-    this.target.scale.setScalar(zone === 'head' ? 0.8 : 1.25);
+    const base = zone === 'head' ? (style === 'opening' ? 0.95 : 0.8) : 1.25;
+    this.target.scale.setScalar(base * scale);
     this.target.visible = true;
   }
 
@@ -95,7 +117,16 @@ export class Effects {
     if (this.target?.visible) {
       this.targetPulse += dt;
       this.target.quaternion.copy(camera.quaternion);
-      (this.target.material as THREE.MeshBasicMaterial).opacity = 0.6 + 0.3 * Math.sin(this.targetPulse * 5);
+      const mat = this.target.material as THREE.MeshBasicMaterial;
+      const steady = this.ringStyle === 'tell' ? 0.95 : 1;
+      if (this.ringFade > 0) {
+        this.ringFade -= dt;
+        mat.opacity = (steady * Math.max(0, this.ringFade)) / RING_FADE;
+        if (this.ringFade <= 0) {
+          this.ringFade = 0;
+          this.target.visible = false;
+        }
+      } else mat.opacity = this.ringStyle === 'core' ? 0.6 + 0.3 * Math.sin(this.targetPulse * 5) : steady;
     }
     if (this.boundaryMat) {
       if (this.boundaryFlash > 0) this.boundaryFlash = Math.max(0, this.boundaryFlash - dt);

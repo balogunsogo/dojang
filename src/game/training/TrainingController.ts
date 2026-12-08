@@ -193,6 +193,18 @@ export class TrainingController {
     return s.phase === 'open' || !s.spec.moving ? s.zone : null;
   }
 
+  /**
+   * The Steady coral cue ring's scale (× the body ring), or -1 for none: it
+   * closes 1.9 → 1.0 over the cue lead, holds through the attack's startup and
+   * ends at contact. Steady only, attack drills only (handoff §5).
+   */
+  get tellRing(): number {
+    const s = this.script;
+    if (!s || s.tier !== 1 || s.drill === 'find-opening' || this.finished) return -1;
+    if (s.phase === 'cue') return 1.9 - 0.9 * Math.max(0, s.cueProgress);
+    return s.phase === 'attack' && (s.attackTick < 0 || s.snapPhase === 'startup') ? 1 : -1;
+  }
+
   /** Process this tick's combat events (call after world.step, before events are cleared). */
   update(world: CombatWorld) {
     if (this.finished) return;
