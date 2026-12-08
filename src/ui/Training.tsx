@@ -2,7 +2,7 @@ import type { GameSession } from '../game/GameSession';
 import { padLabel } from '../game/input/device';
 import { BELT_REQUIREMENTS, nextBelt, type Progress } from '../game/progress/progress';
 import { useEffect, useState } from 'react';
-import { ACTIVITIES, activityById } from '../game/training/activities';
+import { activityById, CORE_ACTIVITIES } from '../game/training/activities';
 import { how } from '../game/training/Coach';
 import { useGameStore } from '../store/useGameStore';
 import { PrimaryButton, QuietButton, useGamepadNav } from './kit';
@@ -156,8 +156,8 @@ export function TrainingSummary({ session }: { session: GameSession }) {
   if (!r) return null;
   const a = activityById(r.activity);
   const rec = progress.records[r.activity];
-  const idx = ACTIVITIES.findIndex((x) => x.id === a.id);
-  const next = ACTIVITIES[idx + 1];
+  const idx = CORE_ACTIVITIES.findIndex((x) => x.id === a.id);
+  const next = idx >= 0 ? CORE_ACTIVITIES[idx + 1] : undefined;
   const nb = nextBelt(progress.belt);
   const tip =
     r.attempts === 0

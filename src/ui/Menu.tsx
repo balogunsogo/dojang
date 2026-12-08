@@ -4,7 +4,7 @@ import { audio } from '../game/audio/AudioEngine';
 import { BELT_REQUIREMENTS, nextBelt, type Progress } from '../game/progress/progress';
 import { CHARACTERS, type CharacterId, ROSTER } from '../game/render/characterFactory';
 import { isTouchDevice } from '../game/render/quality';
-import { ACTIVITIES, activityById, type Activity } from '../game/training/activities';
+import { ACTIVITIES, activityById, type Activity, CORE_ACTIVITIES } from '../game/training/activities';
 import { type MenuPanel, useGameStore } from '../store/useGameStore';
 import { ArenaPicker } from './ArenaPicker';
 import { SaveStatus } from './SaveStatus';
@@ -54,7 +54,7 @@ export function recommendedActivity(p: Progress): Activity {
       if (id) return activityById(id);
     }
   }
-  return ACTIVITIES.find((a) => a.kind !== 'practice' && !p.completed.includes(a.id)) ?? ACTIVITIES[0];
+  return CORE_ACTIVITIES.find((a) => a.kind !== 'practice' && !p.completed.includes(a.id)) ?? ACTIVITIES[0];
 }
 
 /** Fade the menu out before play starts (skipped under reduced motion). */

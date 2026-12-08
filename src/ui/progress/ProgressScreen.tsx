@@ -8,7 +8,7 @@ import { ago } from '../../game/profile/status';
 import { BELT_ORDER, BELT_REQUIREMENTS, nextBelt } from '../../game/progress/progress';
 import { CHARACTERS } from '../../game/render/characterFactory';
 import { RESULT_NAME } from '../../game/tournament/tournament';
-import { ACTIVITIES, activityById } from '../../game/training/activities';
+import { activityById, CORE_ACTIVITIES } from '../../game/training/activities';
 import { type MenuPanel, useGameStore } from '../../store/useGameStore';
 import { useAccount } from '../../store/useAccount';
 import { useTournament } from '../../store/useTournament';
@@ -138,7 +138,7 @@ function Numeral({ label, value, sub, testid }: { label: string; value: string; 
 function Overview({ input, go }: { input: AchievementInput; go(p: MenuPanel): void }) {
   const p = input.progress;
   const t = input.totals;
-  const done = ACTIVITIES.filter((a) => p.completed.includes(a.id)).length;
+  const done = CORE_ACTIVITIES.filter((a) => p.completed.includes(a.id)).length;
   const earned = ACHIEVEMENTS.filter((a) => a.measure(input).value >= a.measure(input).goal).length;
   const nb = nextBelt(p.belt);
   const reqs = nb ? BELT_REQUIREMENTS[nb] : [];
@@ -148,7 +148,7 @@ function Overview({ input, go }: { input: AchievementInput; go(p: MenuPanel): vo
       <div className="ov-main">
         <dl className="numerals">
           <Numeral testid="num-matches" label="Matches" value={String(p.matches.played)} sub={p.matches.played ? `${p.matches.won} won · ${pct(p.matches.won, p.matches.played)}` : 'Your first match is one tap away'} />
-          <Numeral testid="num-training" label="Training" value={`${done} / ${ACTIVITIES.length}`} sub="activities completed" />
+          <Numeral testid="num-training" label="Training" value={`${done} / ${CORE_ACTIVITIES.length}`} sub="activities completed" />
           <Numeral testid="num-titles" label="Championships" value={String(t.titles)} sub={t.entered ? `from ${t.entered} Open${t.entered === 1 ? '' : 's'}` : 'No Opens yet'} />
           <Numeral testid="num-achievements" label="Achievements" value={`${earned} / ${ACHIEVEMENTS.length}`} sub="earned" />
         </dl>
@@ -289,7 +289,8 @@ function Row({ label, value }: { label: string; value: string }) {
 function Statistics({ input }: { input: AchievementInput }) {
   const p = input.progress;
   const m = p.matches;
-  const best = Object.entries(p.records).reduce<{ id: string; acc: number } | null>((b, [id, r]) => (r.bestAccuracy > (b?.acc ?? 0) ? { id, acc: r.bestAccuracy } : b), null);
+  // Core activities only: advanced per-tier records ('<id>/<tier>') don't report accuracy.
+  const best = Object.entries(p.records).filter(([id]) => !id.includes('/')).reduce<{ id: string; acc: number } | null>((b, [id, r]) => (r.bestAccuracy > (b?.acc ?? 0) ? { id, acc: r.bestAccuracy } : b), null);
   const completions = Object.values(p.records).reduce((n, r) => n + r.completions, 0);
   const landedTraining = Object.values(p.landed).reduce<number>((n, v) => n + (v ?? 0), 0);
   return (
@@ -316,7 +317,7 @@ function Statistics({ input }: { input: AchievementInput }) {
       <div>
         <GroupLabel>Training</GroupLabel>
         <dl className="stat-rows">
-          <Row label="Activities completed" value={`${ACTIVITIES.filter((a) => p.completed.includes(a.id)).length} of ${ACTIVITIES.length}`} />
+          <Row label="Activities completed" value={`${CORE_ACTIVITIES.filter((a) => p.completed.includes(a.id)).length} of ${CORE_ACTIVITIES.length}`} />
           <Row label="Completions, all activities" value={String(completions)} />
           <Row label="Best accuracy" value={best ? `${Math.round(best.acc * 100)}% · ${activityById(best.id).title}` : '—'} />
           <Row label="Techniques landed in training" value={String(landedTraining)} />
