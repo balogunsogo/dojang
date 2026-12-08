@@ -397,12 +397,12 @@ export class TrainingController {
   };
 
   /** Resolve the current attempt to exactly one named outcome. */
-  private resolve(o: Outcome, _now: number, sub?: string) {
+  private resolve(o: Outcome, now: number, sub?: string) {
     const s = this.script!;
     if (this.resolved >= s.spec.attempts) return;
     this.open = false;
     this.defended = false;
-    this.attemptStart = _now + 1;
+    this.attemptStart = now + 1;
     this.resolved++;
     this.outcomes[o] = (this.outcomes[o] ?? 0) + 1;
     const copy = TrainingController.COPY[s.drill][o];
