@@ -112,6 +112,9 @@ export class Coach {
   private lastAttackAt = 0;
   private stopped = false;
   private nudge = 0;
+  /** Advanced training: outcomes seen per feedback code, and the current run of Reads. */
+  private seen = new Map<string, number>();
+  private readStreak = 0;
   /** Set when the visible tip changes (read and clear by the session). */
   changed = false;
 
@@ -131,7 +134,8 @@ export class Coach {
       if (e.type === 'attack' && e.fighter === 0) this.lastAttackAt = this.t;
       if (e.type === 'hit' && e.attacker === 1) this.partnerHits++;
     }
-    if (this.partnerHits > 0 && a.partner === 'attacking') {
+    // Advanced drills coach from their named outcomes (late / undefended) instead.
+    if (this.partnerHits > 0 && a.partner === 'attacking' && a.kind !== 'advanced') {
       this.offer({ id: 'raise-guard', tone: 'fix', text: `You were hit. Watch for the knee coming up and ${how('guard', this.scheme)} to block.` });
       this.partnerHits = 0;
     }
@@ -148,7 +152,8 @@ export class Coach {
       this.offer({ id: 'time', tone: 'warn', text: `10 seconds left — ${left} more ${left === 1 ? 'hit' : 'hits'}.` });
     }
     // Idle: nothing thrown for a while after the intro.
-    if (this.t - this.lastAttackAt > 9 && this.t > 9 && ctrl.attempts === 0) {
+    // (Not where waiting for the partner is the task.)
+    if (this.t - this.lastAttackAt > 9 && this.t > 9 && ctrl.attempts === 0 && (a.kind !== 'advanced' || a.id === 'find-opening')) {
       this.offer({ id: 'idle', tone: 'fix', text: `Step toward your partner (${how('move', this.scheme)}) and throw a ${technique('round', this.scheme)}.` });
     }
     // Practice: steer toward the basics, then lead leg, head height and guard.
@@ -173,6 +178,12 @@ export class Coach {
         return { id, tone: 'info', text: `Your partner keeps moving. Follow with ${how('move', s)} and kick the moment they stop within a leg's length.` };
       case 'block-counter':
         return { id, tone: 'info', text: `Your partner attacks with front kicks. ${cap(how('guard', s))} to block, then counter with any kick within ${a.window} s.` };
+      case 'react-defend':
+        return { id, tone: 'info', text: `Watch for the tell: the guard drops and your partner steps in. Keep your guard down until then, then block (${how('guard', s)}) or step back (${how('move', s)}).` };
+      case 'find-opening':
+        return { id, tone: 'info', text: `Your partner guards, then opens and the target lights. Kick it before the guard comes back. Head: ${how('head', s)}. Body: ${how('body', s)}.` };
+      case 'counter-recovery':
+        return { id, tone: 'info', text: `Defend first — block (${how('guard', s)}) or step back — then counter before they cover. Lead kicks are fastest: ${technique('leadRound', s)}.` };
       default: {
         const steps = a.steps ?? [];
         const seq = steps.map((st) => `${st.label} (${how(stepAction(st.accept), s)})`).join(', then ');
@@ -184,6 +195,12 @@ export class Coach {
   private observe(f: TrainingFeedback, ctrl: TrainingController) {
     const a = this.activity;
     const s = this.scheme;
+    if (a.kind === 'advanced' && f.code) {
+      const n = (this.seen.get(f.code) ?? 0) + 1;
+      this.seen.set(f.code, n);
+      this.readStreak = f.code === 'read' ? this.readStreak + 1 : 0;
+      if (this.advanced(f, n)) return;
+    }
     switch (f.code) {
       case 'whiff':
         if (++this.whiffs >= 2)
@@ -204,7 +221,7 @@ export class Coach {
         break;
       case 'wrong-target':
         this.offer(
-          ctrl.target === 'head'
+          (ctrl.script ? (f.sub?.endsWith('head') ? 'head' : 'body') : ctrl.target) === 'head'
             ? { id: 'target-head', tone: 'fix', text: `That landed on the body. The target is the head: ${how('head', s)}.` }
             : { id: 'target-body', tone: 'fix', text: `That went high. The target is the trunk protector: ${how('body', s)}.` },
         );
@@ -241,6 +258,58 @@ export class Coach {
         this.offer({ id: 'combo-slow', tone: 'fix', text: `Too slow — you have ${a.window} s between techniques. Throw the next one as soon as your foot lands.` });
         break;
     }
+  }
+
+  /**
+   * Advanced training outcomes (handoff §6.4, with its “offered after”
+   * counts). Every outcome a player commonly sees has a tip; true when
+   * handled here.
+   */
+  private advanced(f: TrainingFeedback, n: number): boolean {
+    const s = this.scheme;
+    const fix = (id: string, text: string) => this.offer({ id, tone: 'fix', text });
+    const good = (id: string, text: string) => this.offer({ id, tone: 'good', text });
+    switch (f.code) {
+      case 'held':
+        if (n >= 2) fix('adv-held', `You had guard up before the tell. Drop it, watch the hip, then block (${how('guard', s)}).`);
+        return true;
+      case 'late':
+        if (n >= 2) fix('adv-late', `Raise your guard as the guard drops — don’t wait for the kick (${how('guard', s)}).`);
+        return true;
+      case 'feint':
+        fix('adv-feint', 'That was a fake. Let your guard down again before the next tell.');
+        return true;
+      case 'read':
+        if (this.readStreak === 3) good('adv-read', 'Good reads. Keep your guard relaxed between attacks.');
+        return true;
+      case 'wrong-response':
+        fix('adv-wrong-response', `Don’t strike into the tell. Defend instead: block (${how('guard', s)}) or step back (${how('move', s)}).`);
+        return true;
+      case 'early':
+        if (n >= 2) fix('adv-early', 'That kick hit the guard. Wait for it to drop and the target to light.');
+        return true;
+      case 'sharp':
+        if (n === 1) good('adv-sharp', 'That’s the timing. Go as soon as the target lights.');
+        return true;
+      case 'clean':
+        return true;
+      case 'missed':
+        if (n >= 2) fix('adv-missed', `The guard came back first. Go the moment the target lights — the ${technique('leadRound', s)} is quickest.`);
+        return true;
+      case 'counter':
+        if (n === 1) good('adv-counter', 'Counter landed before they covered.');
+        return true;
+      case 'cover':
+        if (n >= 2) fix('adv-cover', `Press the counter during blockstun — it starts the moment you can move. Lead kicks are fastest: ${technique('leadRound', s)}.`);
+        return true;
+      case 'jumped':
+        if (n >= 2) fix('adv-jumped', 'Let them commit first. Defend, then counter.');
+        return true;
+      case 'undefended':
+        fix('adv-undefended', `You were hit before you could counter. Defend first: block (${how('guard', s)}) as the tell starts, or step back.`);
+        return true;
+    }
+    return false; // wrong-target, invalid, too-close: the shared tips
   }
 
   private accuracyCheck(ctrl: TrainingController) {
@@ -322,7 +391,11 @@ export class Coach {
     const a = this.activity;
     const s = this.scheme;
     let text: string;
-    if (a.kind === 'drill' && a.steps) {
+    if (a.kind === 'advanced' && ctrl.script) {
+      const h = ctrl.hud();
+      const zone = h.target ? ` Target: ${h.target} (${how(h.target, s)}).` : '';
+      text = `${h.progress} — ${ctrl.script.spec.pass} to pass.${zone} ${this.intro().text}`;
+    } else if (a.kind === 'drill' && a.steps) {
       const st = a.steps[ctrlStep(ctrl)];
       text = `Next: ${st.label} — ${how(stepAction(st.accept), s)}. ${a.goal - ctrl.reps} ${a.goal - ctrl.reps === 1 ? 'repetition' : 'repetitions'} to go; ${a.window} s between techniques.`;
     } else if (a.kind === 'challenge') {
