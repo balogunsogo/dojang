@@ -21,7 +21,17 @@ export interface ActivityRecord {
   bestScore: number; // activity-specific (hits, reps)
   bestTime: number | null; // seconds to complete, lower is better
   bestCombo: number;
+  /**
+   * Advanced training (Phase 15): the best median reaction time or counter
+   * gap of a passed run, ms (lower is better). Absent until there is one.
+   */
+  bestMs?: number;
 }
+
+/** A usable median from a training result (older or malformed events have none). */
+const msOf = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
+/** The better (lower) of two optional bests. */
+export const minMs = (a: number | undefined, b: number | undefined) => (a === undefined ? b : b === undefined ? a : Math.min(a, b));
 
 export interface Progress {
   version: 1;
@@ -78,6 +88,8 @@ export function migrate(raw: unknown): Progress {
         bestTime: typeof v.bestTime === 'number' ? v.bestTime : null,
         bestCombo: num(v.bestCombo),
       };
+      const ms = msOf(v.bestMs);
+      if (ms !== undefined) p.records[k].bestMs = ms;
     }
   }
   if (r.landed && typeof r.landed === 'object') for (const [k, v] of Object.entries(r.landed as Record<string, unknown>)) p.landed[k as AttackKind] = num(v);
@@ -230,7 +242,8 @@ export interface TrainingResult {
 }
 
 export function recordTraining(p: Progress, r: TrainingResult): Progress {
-  const prev = p.records[r.activity] ?? { completions: 0, attempts: 0, bestAccuracy: 0, bestScore: 0, bestTime: null, bestCombo: 0 };
+  const prev: ActivityRecord = p.records[r.activity] ?? { completions: 0, attempts: 0, bestAccuracy: 0, bestScore: 0, bestTime: null, bestCombo: 0 };
+  const bestMs = minMs(prev.bestMs, r.completed ? msOf(r.medianMs) : undefined);
   const landed = { ...p.landed };
   for (const [k, v] of Object.entries(r.landed)) landed[k as AttackKind] = (landed[k as AttackKind] ?? 0) + (v ?? 0);
   return {
@@ -247,6 +260,7 @@ export function recordTraining(p: Progress, r: TrainingResult): Progress {
         bestScore: Math.max(prev.bestScore, r.score),
         bestTime: r.completed && r.time !== null ? (prev.bestTime === null ? r.time : Math.min(prev.bestTime, r.time)) : prev.bestTime,
         bestCombo: Math.max(prev.bestCombo, r.bestCombo),
+        ...(bestMs === undefined ? {} : { bestMs }),
       },
     },
   };

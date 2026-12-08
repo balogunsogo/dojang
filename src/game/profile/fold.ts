@@ -1,5 +1,5 @@
 import type { AttackKind } from '../input/actions';
-import { type ActivityRecord, BELT_ORDER, type Belt, defaultProgress, type Progress, recordFriendMatch, recordMatch, recordTraining } from '../progress/progress';
+import { type ActivityRecord, BELT_ORDER, type Belt, defaultProgress, minMs, type Progress, recordFriendMatch, recordMatch, recordTraining } from '../progress/progress';
 import { HISTORY_LIMIT, type OpenRecord, type OpenResult, type TournamentSave } from '../tournament/tournament';
 import { ACHIEVEMENTS, achievedIds } from './achievements';
 import { contentHash } from './ids';
@@ -63,6 +63,7 @@ function combineRecords(a: Record<string, ActivityRecord>, b: Record<string, Act
           bestScore: Math.max(x.bestScore, r.bestScore),
           bestTime: x.bestTime === null ? r.bestTime : r.bestTime === null ? x.bestTime : Math.min(x.bestTime, r.bestTime),
           bestCombo: Math.max(x.bestCombo, r.bestCombo),
+          ...(minMs(x.bestMs, r.bestMs) === undefined ? {} : { bestMs: minMs(x.bestMs, r.bestMs) }),
         };
   }
   return out;
