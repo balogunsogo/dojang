@@ -32,15 +32,17 @@ export type FeedbackCode =
   | 'counter'
   | 'jumped'
   | 'cover'
-  | 'undefended';
+  | 'undefended'
+  | 'wrong-response';
 
 /**
  * Advanced training: the named outcome of one attempt (the keys of
- * TrainingResult.outcomes). Read and defend: read, held, late, feint.
+ * TrainingResult.outcomes). Read and defend: read, held, late, feint,
+ * wrongresp (the player struck, so the partner's attack never came).
  * Find the opening: sharp, clean, early, wrong, nopoint, missed.
  * Counter the recovery: counter, late, jumped, undefended, nopoint (and held).
  */
-export type Outcome = 'read' | 'held' | 'late' | 'feint' | 'sharp' | 'clean' | 'early' | 'wrong' | 'nopoint' | 'missed' | 'counter' | 'jumped' | 'undefended';
+export type Outcome = 'read' | 'held' | 'late' | 'feint' | 'wrongresp' | 'sharp' | 'clean' | 'early' | 'wrong' | 'nopoint' | 'missed' | 'counter' | 'jumped' | 'undefended';
 const GOOD: Record<Outcome, boolean> = {
   read: true,
   sharp: true,
@@ -49,6 +51,7 @@ const GOOD: Record<Outcome, boolean> = {
   held: false,
   late: false,
   feint: false,
+  wrongresp: false,
   early: false,
   wrong: false,
   nopoint: false,
@@ -291,8 +294,9 @@ export class TrainingController {
         if (this.defended && this.freeTick < 0 && player.actionable) this.freeTick = now;
         // Counter: the partner covered with no counter in flight.
         if (this.defended && s.coverTick >= 0 && now >= s.coverTick && player.state !== 'attack') this.resolve('late', now);
-        // The planned attack never came (the partner was interrupted).
-        else if (s.aborted && !this.defended) this.resolve(s.drill === 'react-defend' ? 'late' : 'undefended', now);
+        // The partner's attack never came, or was stopped before contact
+        // (the player struck into the tell): the attack is over undefended.
+        else if (!this.defended && (s.aborted || s.coverTick >= 0)) this.resolve(s.drill === 'react-defend' ? 'wrongresp' : 'jumped', now);
       }
     }
     if (this.resolved >= s.spec.attempts) {
@@ -377,6 +381,7 @@ export class TrainingController {
       late: ['Late', 'Raise it as the tell starts', 'late'],
       held: ['Guard held', 'Let it drop between attacks', 'held'],
       feint: ['Bit the feint', 'Reset after a fake', 'feint'],
+      wrongresp: ['Wrong response', 'Block or step out — don’t strike', 'wrong-response'],
     },
     'find-opening': {
       sharp: ['Sharp', 'First half of the window', 'sharp'],
