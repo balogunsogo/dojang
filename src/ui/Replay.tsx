@@ -10,6 +10,7 @@ import { type ExportAspect, type ExportResult, ExportCancelled, exportName, expo
 import { audio } from '../game/audio/AudioEngine';
 import { useGameStore } from '../store/useGameStore';
 import { type ReplayCamera, type ReplaySpeed, useReplay } from '../store/useReplay';
+import { advancedTitle } from '../game/training/activities';
 import { usePadButton, useGamepadNav, PrimaryButton, QuietButton, Segmented } from './kit';
 import { prefersReducedMotion } from './MenuBackdrop';
 import './replay.css';
@@ -206,6 +207,7 @@ export function ReplayViewer({ onBack }: { onBack(): void }) {
         <div className="replay-title">
           <p className="context">
             Replay · {r.index + 1} of {n}
+            {set.meta.activity && advancedTitle(set.meta.activity) ? ` · ${advancedTitle(set.meta.activity)}` : ''}
           </p>
           <h1 className="replay-label" aria-live="polite" data-testid="replay-label">
             {clip.label}

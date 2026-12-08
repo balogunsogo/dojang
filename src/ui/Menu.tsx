@@ -4,7 +4,9 @@ import { audio } from '../game/audio/AudioEngine';
 import { BELT_REQUIREMENTS, nextBelt, type Progress } from '../game/progress/progress';
 import { CHARACTERS, type CharacterId, ROSTER } from '../game/render/characterFactory';
 import { isTouchDevice } from '../game/render/quality';
-import { ACTIVITIES, activityById, type Activity } from '../game/training/activities';
+import { ACTIVITIES, activityById, type Activity, CORE_ACTIVITIES, tierKey } from '../game/training/activities';
+import { type DrillId, TIER_NAME } from '../game/training/partner';
+import { AdvancedDetail, AdvancedGroup, advancedCounts, TIER_IN_DETAIL, useMedia, useTierChoices } from './AdvancedTraining';
 import { type MenuPanel, useGameStore } from '../store/useGameStore';
 import { ArenaPicker } from './ArenaPicker';
 import { SaveStatus } from './SaveStatus';
@@ -54,7 +56,7 @@ export function recommendedActivity(p: Progress): Activity {
       if (id) return activityById(id);
     }
   }
-  return ACTIVITIES.find((a) => a.kind !== 'practice' && !p.completed.includes(a.id)) ?? ACTIVITIES[0];
+  return CORE_ACTIVITIES.find((a) => a.kind !== 'practice' && !p.completed.includes(a.id)) ?? ACTIVITIES[0];
 }
 
 /** Fade the menu out before play starts (skipped under reduced motion). */
@@ -317,7 +319,10 @@ function TrainingSelect({ onBack, leave }: { onBack(): void; leave(fn: () => voi
   const updateSettings = useGameStore((s) => s.updateSettings);
   const rec = recommendedActivity(progress);
   const [sel, setSel] = useState(rec.id);
+  const { tierOf, pick } = useTierChoices(progress);
+  const inDetail = useMedia(TIER_IN_DETAIL);
   const a = activityById(sel);
+  const adv = a.kind === 'advanced' ? (a.id as DrillId) : null;
   const r = progress.records[a.id];
   const done = progress.completed.includes(a.id);
   const groups: [Activity['kind'], string][] = [
@@ -325,15 +330,17 @@ function TrainingSelect({ onBack, leave }: { onBack(): void; leave(fn: () => voi
     ['challenge', 'Target challenges'],
     ['drill', 'Combination drills'],
   ];
-  const verb = a.kind === 'practice' ? 'Begin practice' : a.kind === 'challenge' ? 'Begin challenge' : 'Begin drill';
+  const verb = adv ? `Begin ${TIER_NAME[tierOf(adv)]}` : a.kind === 'practice' ? 'Begin practice' : a.kind === 'challenge' ? 'Begin challenge' : 'Begin drill';
+  const key = adv ? tierKey(adv, tierOf(adv)) : a.id;
   return (
     <ScreenShell
       title="Training"
       titleId="t-training"
       onBack={onBack}
-      className="split has-arena"
+      className="split has-arena training-select"
+      aside={`Advanced · ${advancedCounts(progress)}`}
       footer={
-        <PrimaryButton onClick={() => leave(() => startTraining(a.id))} hint="Enter" testid="begin-activity">
+        <PrimaryButton onClick={() => leave(() => startTraining(key))} hint="Enter" testid="begin-activity">
           {verb}
         </PrimaryButton>
       }
@@ -363,33 +370,38 @@ function TrainingSelect({ onBack, leave }: { onBack(): void; leave(fn: () => voi
             </OptionGroup>
           </div>
         ))}
+        <AdvancedGroup progress={progress} sel={sel} onSelect={setSel} tierOf={tierOf} pick={pick} inDetail={inDetail} />
       </div>
       <div className="col-detail">
-        <div aria-live="polite">
-          <GroupLabel>Objective</GroupLabel>
-          <p className="body-copy strong">{a.brief}</p>
-          <dl className="facts">
-            <div>
-              <dt>Goal</dt>
-              <dd>{objective(a)}</dd>
-            </div>
-            {r && (
+        {adv ? (
+          inDetail && <AdvancedDetail progress={progress} id={adv} tier={tierOf(adv)} onPick={(t) => pick(adv, t)} />
+        ) : (
+          <div aria-live="polite">
+            <GroupLabel>Objective</GroupLabel>
+            <p className="body-copy strong">{a.brief}</p>
+            <dl className="facts">
               <div>
-                <dt>Best</dt>
-                <dd>
-                  {a.kind === 'drill' ? `${r.bestScore} reps` : `${r.bestScore} hits`}
-                  {r.bestAccuracy > 0 ? ` · ${Math.round(r.bestAccuracy * 100)}% accuracy` : ''}
-                  {r.bestTime !== null ? ` · ${r.bestTime.toFixed(1)} s` : ''}
-                </dd>
+                <dt>Goal</dt>
+                <dd>{objective(a)}</dd>
               </div>
-            )}
-            <div>
-              <dt>Status</dt>
-              <dd>{done ? 'Completed' : a.id === rec.id ? 'Recommended next' : 'Not completed yet'}</dd>
-            </div>
-          </dl>
-          <p className="caption">Hits count only when they would score in Competitive: clean, well extended and on the right zone.</p>
-        </div>
+              {r && (
+                <div>
+                  <dt>Best</dt>
+                  <dd>
+                    {a.kind === 'drill' ? `${r.bestScore} reps` : `${r.bestScore} hits`}
+                    {r.bestAccuracy > 0 ? ` · ${Math.round(r.bestAccuracy * 100)}% accuracy` : ''}
+                    {r.bestTime !== null ? ` · ${r.bestTime.toFixed(1)} s` : ''}
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>Status</dt>
+                <dd>{done ? 'Completed' : a.id === rec.id ? 'Recommended next' : 'Not completed yet'}</dd>
+              </div>
+            </dl>
+            <p className="caption">Hits count only when they would score in Competitive: clean, well extended and on the right zone.</p>
+          </div>
+        )}
         <ArenaPicker value={arena} onChange={(v) => updateSettings({ arena: v })} />
       </div>
     </ScreenShell>

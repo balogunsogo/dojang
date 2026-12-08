@@ -544,3 +544,127 @@ kbd.pad { font-family: var(--font-ui); letter-spacing: 0; }
 .milestone-invite .invite-title { margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--fg); }
 .milestone-invite .caption { margin: var(--s1) 0 0; }
 .milestone-invite .foot-row { margin-top: var(--s2); gap: 0 var(--s5); }
+
+/* ── Phase 15: Advanced training on the Training screen ───────────── */
+.head-aside { display: none; margin: 0; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.adv-group .group-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); margin: var(--s6) 0 var(--s3); }
+.adv-group .group-head .group-label { margin: 0; }
+.adv-group .group-count { font-size: 0.8125rem; line-height: 1.125rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.option-group.advanced { display: flex; flex-direction: column; }
+.adv-item .option-row { min-height: 64px; }
+.adv-item .adv-progress { display: none; }
+.adv-item.open { margin: 0 calc(-1 * var(--s4)); padding: 0 var(--s4) var(--s3); background: var(--surface); }
+.adv-item.open .option-row { background: none; }
+.adv-expand { padding-top: var(--s1); }
+.tier-control .segmented { border-bottom: 0; gap: 0; }
+.tier-control .segmented button { flex: 1 1 0; min-width: 90px; min-height: 44px; padding: 0 var(--s2); font-size: 0.9375rem; white-space: nowrap; }
+.tier-control .segmented button.on { background: var(--surface); }
+.adv-item.open .tier-control .segmented button.on { background: rgb(239 230 216 / .07); }
+.tier-control .segmented button:focus-visible { outline: 2px solid var(--brass); outline-offset: -2px; }
+.tier-line { margin: var(--s3) 0 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.adv-detail .tier-rec { margin: var(--s3) 0 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--muted); }
+.adv-detail .facts dd.sub { font-size: 0.8125rem; color: var(--muted); }
+.adv-detail .landscape-only { display: none; }
+.screen.split .adv-detail .group-label { margin-top: var(--s5); }
+.screen.split .adv-detail > .wide-only:first-child .group-label { margin-top: var(--s2); }
+/* The list scrolls behind a 24 px fade above Begin. */
+.screen.training-select .screen-body { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 24px), transparent); }
+@media (min-width: 1180px) and (min-height: 600px) {
+  .adv-item .option-row { min-height: 70px; }
+  .tier-control .segmented { display: inline-flex; }
+  .tier-control .segmented button { flex: none; min-height: 40px; padding: 0 var(--s4); }
+  .screen.training-select .screen-body { -webkit-mask-image: none; mask-image: none; }
+}
+@media (max-width: 599px) and (orientation: portrait) {
+  .adv-group .group-head { flex-direction: column; align-items: flex-start; gap: 2px; }
+}
+@media (max-width: 359px) { .tier-line .to-pass { display: none; } }
+@media (max-width: 599px) and (max-height: 700px) and (orientation: portrait) { .screen.training-select { padding-top: calc(11vh + var(--sat)); } }
+/* Phone landscape: compact header, list left, tier and Begin right (board C4, findings §12.1). */
+@media (max-height: 500px) and (orientation: landscape) {
+  .screen.training-select { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 40%); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: var(--s6); }
+  .screen.training-select .screen-head { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s3); }
+  .screen.training-select .screen-head .btn-back { width: 44px; height: 44px; min-height: 44px; margin: 0 0 0 -10px; justify-content: center; }
+  .screen.training-select .screen-head .btn-back .lbl { display: none; }
+  .screen.training-select .screen-head .title { margin: 0; font-size: 1.75rem; line-height: 2.125rem; }
+  .screen.training-select .head-aside { display: block; margin-left: auto; }
+  .screen.training-select .screen-body { display: contents; }
+  .screen.training-select .col-list { grid-column: 1; grid-row: 2 / 4; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px var(--s4) var(--s4); margin: 0 calc(-1 * var(--s4)); scrollbar-width: thin; scrollbar-color: var(--line) transparent; -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 24px), transparent); }
+  .screen.training-select .col-list > div:first-child .group-label { margin-top: var(--s2); }
+  .screen.training-select .col-detail { grid-column: 2; grid-row: 2; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px var(--s1) var(--s3) 0; }
+  .screen.training-select .col-detail > div:first-child > .group-label:first-child, .screen.training-select .adv-detail > .group-label { margin-top: var(--s2); }
+  .screen.training-select .col-detail .facts { margin-top: var(--s3); }
+  .screen.training-select .screen-foot { grid-column: 2; grid-row: 3; }
+  .adv-item .option-row { min-height: 56px; }
+  .adv-item .adv-desc { display: none; }
+  .adv-item .adv-progress { display: inline; }
+  .adv-detail .wide-only { display: none; }
+  .adv-detail .landscape-only { display: block; }
+  .adv-detail .body-copy { margin-top: var(--s3); font-size: 0.9375rem; line-height: 1.375rem; }
+  .tier-line .to-pass { display: none; }
+  .adv-group .group-count { display: none; }
+  .screen.training-select .arena-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── Phase 15: advanced drill HUD, hint line and toasts (handoff §6) ── */
+.hud.training.advanced .train-bar { min-height: 38px; box-sizing: border-box; }
+.hud.training.advanced .train-title .name, .hud.training.advanced .train-goal, .hud.training.advanced .train-hint { text-shadow: 0 1px 2px #000, 0 0 6px rgb(0 0 0 / .6); }
+.train-hint .tgt.adv { color: #ffe27a; }
+.hud.training.advanced .toast { animation-duration: 0.2s; }
+.hud.training.advanced .toast.score .t { font-size: 40px; line-height: 1.1; color: var(--fg); }
+.hud.training.advanced .toast.info .t { font-size: 30px; line-height: 1.1; color: var(--muted); }
+.hud.training.advanced .toast .s { font-size: 14px; }
+@media (max-height: 500px), (max-width: 599px) {
+  .hud.training.advanced .train-bar { min-height: 34px; }
+  .hud.training.advanced .toast.score .t { font-size: 28px; }
+  .hud.training.advanced .toast.info .t { font-size: 22px; }
+  .hud.training.advanced .toast .s { font-size: 12px; }
+}
+@media (max-height: 500px) and (orientation: landscape) { .hud.training.advanced .toasts { top: calc(70px + var(--sat)); } }
+@media (orientation: portrait) and (max-width: 599px) { .hud.training.advanced .train-bar { margin: 0 calc(52px - 10px - var(--sar)) 0 calc(52px - 10px - var(--sal)); } }
+@keyframes adv-toast-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hud.training.advanced .toast { animation: adv-toast-fade 0.15s linear; } }
+/* Phones: a narrower tip with its actions stacked under the text; portrait puts it under the hint line. */
+@media (max-height: 500px), (max-width: 599px) {
+  .hud.training.advanced .coach-tip { flex-direction: column; gap: var(--s1); width: min(320px, calc(100% - 2 * var(--s4) - var(--sal) - var(--sar))); }
+  .hud.training.advanced .coach-actions { margin: 0 0 -6px -8px; }
+}
+@media (orientation: portrait) and (max-width: 599px) {
+  .hud.training.advanced .coach-tip { left: calc(12px + var(--sal)); right: calc(12px + var(--sar)); width: auto; top: calc(84px + var(--sat)); }
+}
+
+/* ── Phase 15: advanced results (handoff §7) ─────────────────────── */
+.adv-results .adv-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.adv-results .adv-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4) var(--s5); margin-top: var(--s2); }
+.adv-results .adv-facts dd.sub { margin: 0; font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
+.overlay.adv-results .panel-scroll > .group-label { margin: var(--s5) 0 var(--s2); }
+.adv-results .short { display: none; }
+.adv-outcomes { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); margin: 0; font-size: 1rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.adv-outcomes b { color: var(--fg); font-weight: 600; }
+.adv-results .body-copy { margin: 0; }
+.adv-results .adv-progress-line { margin-top: var(--s4); }
+@media (min-width: 600px) and (max-width: 1279px) and (min-height: 501px) { .adv-results .panel-col { width: min(100%, 432px); } }
+/* Portrait: full-bleed ink, facts 2 × 2, quiet actions 2 × 2. */
+@media (max-width: 599px) and (orientation: portrait) {
+  .adv-results .panel-col { background: rgb(21 18 15 / .9); padding-top: calc(var(--s6) + var(--sat)); }
+  .adv-results .foot-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s4); }
+  .adv-results .foot-row .btn-quiet { justify-content: flex-start; }
+}
+/* Landscape phones: full-bleed ink in two columns; everything fits at 740 × 360 without scrolling. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .adv-results .panel-col { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: var(--s6); background: rgb(21 18 15 / .9); padding-right: calc(var(--edge) + var(--sar)); }
+  .adv-results .adv-main { grid-column: 1; }
+  .adv-results .panel-col .title { margin-bottom: var(--s2); }
+  .adv-results .adv-facts { grid-template-columns: repeat(4, minmax(0, auto)); justify-content: start; gap: var(--s2) var(--s5); margin-top: 0; }
+  .adv-results .facts.results dd:not(.sub) { font-size: 1.25rem; }
+  .overlay.adv-results .panel-scroll > .group-label { display: none; }
+  .adv-results .long { display: none; }
+  .adv-results .short { display: inline; }
+  .adv-results .adv-facts dt, .adv-results .adv-facts dd { white-space: nowrap; }
+  .adv-results .adv-outcomes { margin-top: var(--s3); font-size: 0.9375rem; }
+  .adv-results .body-copy { margin-top: var(--s2); font-size: 0.9375rem; line-height: 1.375rem; }
+  .adv-results .adv-progress-line { display: none; }
+  .adv-results .actions { grid-column: 2; align-self: end; padding-top: 0; }
+  .adv-results .foot-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s3); }
+  .adv-results .foot-row .btn-quiet { justify-content: center; }
+}

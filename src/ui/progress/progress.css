@@ -26,6 +26,9 @@
 .numeral dd { display: flex; flex-direction: column; margin: var(--s1) 0 0; }
 .numeral .n { font-size: 2rem; line-height: 2.5rem; font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .numeral .sub { font-size: 0.8125rem; line-height: 1.125rem; color: var(--muted); }
+.ov-advanced { margin: 0 0 var(--s5); max-width: 420px; }
+.ov-advanced .group-label { margin-top: 0; }
+.ov-advanced .caption { margin-top: var(--s2); max-width: none; }
 .milestone { list-style: none; margin: 0; padding: 0; }
 .milestone li { display: grid; grid-template-columns: 1fr auto; gap: var(--s1) var(--s4); padding: var(--s2) 0 0; font-size: 0.9375rem; line-height: 1.375rem; color: var(--fg); }
 .milestone .req-status { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -81,9 +84,10 @@
 
 /* Tablet (1024–1279): numerals in one row; the save block beside the next milestone. */
 @media (max-width: 1279px) and (min-width: 600px) and (min-height: 501px) {
-  .overview { grid-template-columns: minmax(0, 1fr) 260px; grid-template-areas: 'nums nums' 'label save' 'mile save'; grid-template-rows: auto auto 1fr; }
+  .overview { grid-template-columns: minmax(0, 1fr) 260px; grid-template-areas: 'nums nums' 'adv save' 'label save' 'mile save'; grid-template-rows: auto auto auto 1fr; }
   .ov-main { display: contents; }
   .numerals { grid-area: nums; }
+  .ov-advanced { grid-area: adv; }
   .ov-main > .group-label { grid-area: label; margin-top: 0; }
   .ov-main > .milestone { grid-area: mile; }
 }

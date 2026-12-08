@@ -295,7 +295,7 @@ export function GroupLabel({ children }: { children: ReactNode }) {
 }
 
 /* ── Screen shell: back, title, scrolling body, pinned footer ─────── */
-export function ScreenShell({ title, context, onBack, backLabel, children, footer, className = '', titleId }: { title: ReactNode; context?: ReactNode; onBack?: () => void; backLabel?: string; children: ReactNode; footer?: ReactNode; className?: string; titleId?: string }) {
+export function ScreenShell({ title, context, onBack, backLabel, children, footer, className = '', titleId, aside }: { title: ReactNode; context?: ReactNode; onBack?: () => void; backLabel?: string; children: ReactNode; footer?: ReactNode; className?: string; titleId?: string; aside?: ReactNode }) {
   // Esc goes back and Enter confirms the primary action, as the hints say.
   useEffect(() => {
     const k = (e: globalThis.KeyboardEvent) => {
@@ -324,6 +324,7 @@ export function ScreenShell({ title, context, onBack, backLabel, children, foote
         <h1 className="title" id={titleId}>
           {title}
         </h1>
+        {aside && <p className="head-aside">{aside}</p>}
       </header>
       <div className="screen-body">{children}</div>
       {footer && <footer className="screen-foot">{footer}</footer>}

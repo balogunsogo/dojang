@@ -648,6 +648,11 @@ export class AudioEngine {
   trainHit(step = 0) {
     this.play('tock', { rate: 1 + step * 0.12, exact: step > 0 });
   }
+  /** Phase 15 tell: the tock plus the partner's mat footstep (SFX channel; a feint plays the same). */
+  tell(who: Who) {
+    this.play('tock', { key: 'tell' });
+    this.play('mat', { key: `tell${who}`, at: who });
+  }
   trainMiss() {
     this.play('tick');
   }
