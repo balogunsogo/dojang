@@ -221,6 +221,12 @@ export interface TrainingResult {
   time: number | null;
   bestCombo: number;
   landed: Partial<Record<AttackKind, number>>;
+  /** Advanced training (Phase 15), all optional so older clients still fold these events. */
+  tier?: 1 | 2 | 3;
+  /** Count of each named outcome in the run. */
+  outcomes?: Record<string, number>;
+  /** Median reaction time (Read and defend) or counter gap (Counter the recovery), ms. */
+  medianMs?: number;
 }
 
 export function recordTraining(p: Progress, r: TrainingResult): Progress {
