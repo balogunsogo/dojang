@@ -8,7 +8,9 @@ import { Profile } from '../src/game/profile/profile';
 import type { ProgressEvent } from '../src/game/profile/types';
 import { BELT_REQUIREMENTS, defaultProgress, recordTraining, type TrainingResult } from '../src/game/progress/progress';
 import { ACTIVITIES, activityById, ADVANCED_ACTIVITIES, advancedProgress, CORE_ACTIVITIES, recommendedTier } from '../src/game/training/activities';
-import { type DrillId, FEINT_PARITY_TICKS, PartnerScript, planRun, type Tier, TIERS } from '../src/game/training/partner';
+import { Coach, type InputScheme } from '../src/game/training/Coach';
+import { applyTuning, type DrillId, FEINT_PARITY_TICKS, PartnerScript, planRun, type Tier, TIERS } from '../src/game/training/partner';
+import type { FeedbackCode } from '../src/game/training/TrainingController';
 import { TrainingController } from '../src/game/training/TrainingController';
 import { TrainingRules } from '../src/game/training/TrainingRules';
 import { MemKV } from './helpers/memkv';
@@ -194,6 +196,26 @@ describe('Read and defend', () => {
   });
 });
 
+describe('Wrong response', () => {
+  it('striking into the tell so the partner’s attack never lands is Wrong response, not Late; every run still finishes', () => {
+    for (const tier of [2, 3] as Tier[]) {
+      const r = run('react-defend', tier, ({ s, now }, me) => {
+        if (s.phase === 'cue' && now - s.cueTick === 4) me.attack = 'leadRound';
+      });
+      expect(r.t.finished, `tier ${tier}`).toBe(true);
+      expect(r.t.result().outcomes).toEqual({ wrongresp: TIERS['react-defend'][tier].attempts });
+      expect(r.t.feedback[0]).toMatchObject({ text: 'Wrong response', good: false, code: 'wrong-response' });
+    }
+  });
+
+  it('a strike into the tell that the partner kicks through is Late (the hit landed)', () => {
+    const r = run('react-defend', 1, ({ s, now }, me) => {
+      if (s.phase === 'cue' && now - s.cueTick === 1) me.attack = 'punch';
+    });
+    expect(r.t.result().outcomes).toEqual({ late: 10 });
+  });
+});
+
 describe('feints', () => {
   it('a feint and a real attack are identical for the first 12 cue ticks (intent and cue data)', () => {
     const trace = (kind: 'attack' | 'feint') => {
@@ -284,12 +306,22 @@ describe('Find the opening', () => {
 });
 
 describe('Counter the recovery', () => {
-  it('at Fight Pace a buffered lead roundhouse lands before the partner covers (blocked side kick)', () => {
-    const r = run('counter-recovery', 3, counterWith('leadRound'), { edit: force('side') });
-    expect(r.t.result()).toMatchObject({ activity: 'counter-recovery/3', completed: true, outcomes: { counter: 10 } });
-    // Counter gap: from the first free tick to contact.
-    expect(r.t.result().medianMs).toBeGreaterThan(0);
-    expect(r.t.result().landed.leadRound).toBe(10);
+  it('at Fight Pace (cover 3) a buffered lead roundhouse beats the cover after every partner technique', () => {
+    expect(TIERS['counter-recovery'][3].cover).toBe(3);
+    for (const tech of TIERS['counter-recovery'][3].techniques) {
+      const r = run('counter-recovery', 3, counterWith('leadRound'), { edit: force(tech) });
+      expect(r.t.result(), tech).toMatchObject({ activity: 'counter-recovery/3', completed: true, outcomes: { counter: 10 } });
+      // Counter gap: from the first free tick to contact.
+      expect(r.t.result().medianMs).toBeGreaterThan(0);
+      expect(r.t.result().landed.leadRound).toBe(10);
+    }
+    // The seeded mix (body and head) passes too.
+    expect(run('counter-recovery', 3, counterWith('leadRound')).t.result().outcomes).toEqual({ counter: 10 });
+  });
+
+  it('Fight Pace is still a punish: a counter pressed after blockstun (not buffered) is Late', () => {
+    const r = run('counter-recovery', 3, counterWith('leadRound', 4), { edit: force('front') });
+    expect(r.t.result().outcomes).toEqual({ late: 10 });
   });
 
   it('a counter thrown late is blocked by the cover: Late', () => {
@@ -486,5 +518,80 @@ describe('regression snapshot', () => {
       'yellow-belt',
       'green-belt',
     ]);
+  });
+});
+
+describe('coach', () => {
+  /** Feed `codes` (all in one tick) to a fresh coach; return the tip it shows. */
+  function tipFor(drill: DrillId, codes: FeedbackCode[], scheme: InputScheme = 'keyboard') {
+    const w = makeWorld(1.25);
+    const t = new TrainingController(activityById(drill), { tier: 1 });
+    const c = new Coach(t.activity, scheme, true);
+    c.tick(t, codes.map((code) => ({ text: code, sub: code === 'wrong-target' ? 'Aim for the head' : undefined, good: false, code })), w);
+    return c.current;
+  }
+  const CASES: [DrillId, FeedbackCode, number][] = [
+    ['react-defend', 'held', 2],
+    ['react-defend', 'late', 2],
+    ['react-defend', 'feint', 1],
+    ['react-defend', 'read', 3],
+    ['react-defend', 'wrong-response', 1],
+    ['find-opening', 'early', 2],
+    ['find-opening', 'sharp', 1],
+    ['find-opening', 'missed', 2],
+    ['find-opening', 'wrong-target', 1],
+    ['find-opening', 'invalid', 1],
+    ['find-opening', 'too-close', 1],
+    ['counter-recovery', 'counter', 1],
+    ['counter-recovery', 'cover', 2],
+    ['counter-recovery', 'jumped', 2],
+    ['counter-recovery', 'undefended', 1],
+  ];
+  it('every common advanced outcome gets a tip at its handoff count, in every scheme', () => {
+    for (const [drill, code, n] of CASES)
+      for (const scheme of ['keyboard', 'gamepad', 'compact', 'classic'] as InputScheme[]) {
+        if (n > 1) expect(tipFor(drill, Array(n - 1).fill(code), scheme), `${code} before ${n}`).toBeNull();
+        const tip = tipFor(drill, Array(n).fill(code), scheme);
+        expect(tip, `${code} × ${n} (${scheme})`).not.toBeNull();
+        expect(tip!.text).not.toMatch(/undefined|null|NaN/);
+      }
+  });
+  it('names the scheme’s real bindings and the lit zone', () => {
+    expect(tipFor('react-defend', ['wrong-response'], 'compact')!.text).toContain('hold Guard');
+    expect(tipFor('counter-recovery', ['undefended'], 'gamepad')!.text).toMatch(/hold /);
+    expect(tipFor('find-opening', ['wrong-target'])!.text).toContain('The target is the head');
+  });
+  it('advanced drills get their own intro and hint (no combination-drill text)', () => {
+    for (const a of ADVANCED_ACTIVITIES) {
+      const w = makeWorld(1.25);
+      const t = new TrainingController(a, { tier: 2 });
+      const c = new Coach(a, 'keyboard', true);
+      for (let i = 0; i < 60; i++) c.tick(t, [], w);
+      expect(c.current?.id).toBe('intro');
+      expect(c.current!.text).not.toMatch(/undefined|repetitions/);
+      const h = c.hint(t);
+      expect(h.text).toMatch(/to pass/);
+      expect(h.text).not.toMatch(/undefined/);
+    }
+  });
+});
+
+describe('tuning (device UAT)', () => {
+  it('overrides partner-side numbers from a spec, ignores bad entries, and resets', () => {
+    try {
+      expect(applyTuning('counter-recovery.3.cover=5, react-defend.3.cueLead=14;find-opening.3.window=36 bogus react-defend.9.cover=1 react-defend.1.attempts=0 find-opening.1.feint=2 counter-recovery.2.speed=4')).toEqual([
+        'counter-recovery.3.cover=5',
+        'react-defend.3.cueLead=14',
+        'find-opening.3.window=36',
+      ]);
+      expect(TIERS['counter-recovery'][3].cover).toBe(5);
+      expect(new PartnerScript('react-defend', 3).spec.cueLead).toBe(14);
+      expect(applyTuning('react-defend.1.attempts=6')).toEqual(['react-defend.1.attempts=6']);
+      expect(TIERS['react-defend'][1]).toMatchObject({ attempts: 6, pass: 6 }); // pass clamped
+      expect(TIERS['counter-recovery'][3].cover).toBe(3); // each call starts from the shipped table
+    } finally {
+      applyTuning('');
+    }
+    expect(TIERS['react-defend'][1]).toMatchObject({ attempts: 10, pass: 8 });
   });
 });
