@@ -311,8 +311,8 @@ describe('Find the opening', () => {
 });
 
 describe('Counter the recovery', () => {
-  it('at Fight Pace (cover 3) a buffered lead roundhouse beats the cover after every partner technique', () => {
-    expect(TIERS['counter-recovery'][3].cover).toBe(3);
+  it('at Fight Pace (cover 8) a buffered lead roundhouse beats the cover after every partner technique', () => {
+    expect(TIERS['counter-recovery'][3].cover).toBe(8);
     for (const tech of TIERS['counter-recovery'][3].techniques) {
       const r = run('counter-recovery', 3, counterWith('leadRound'), { edit: force(tech) });
       expect(r.t.result(), tech).toMatchObject({ activity: 'counter-recovery/3', completed: true, outcomes: { counter: 10 } });
@@ -324,8 +324,8 @@ describe('Counter the recovery', () => {
     expect(run('counter-recovery', 3, counterWith('leadRound')).t.result().outcomes).toEqual({ counter: 10 });
   });
 
-  it('Fight Pace is still a punish: a counter pressed after blockstun (not buffered) is Late', () => {
-    const r = run('counter-recovery', 3, counterWith('leadRound', 4), { edit: force('front') });
+  it('Fight Pace is still a punish: a counter pressed well after blockstun is Late', () => {
+    const r = run('counter-recovery', 3, counterWith('leadRound', 10), { edit: force('front') });
     expect(r.t.result().outcomes).toEqual({ late: 10 });
   });
 
@@ -596,7 +596,7 @@ describe('tuning (device UAT)', () => {
       expect(new PartnerScript('react-defend', 3).spec.cueLead).toBe(14);
       expect(applyTuning('react-defend.1.attempts=6')).toEqual(['react-defend.1.attempts=6']);
       expect(TIERS['react-defend'][1]).toMatchObject({ attempts: 6, pass: 6 }); // pass clamped
-      expect(TIERS['counter-recovery'][3].cover).toBe(3); // each call starts from the shipped table
+      expect(TIERS['counter-recovery'][3].cover).toBe(8); // each call starts from the shipped table
     } finally {
       applyTuning('');
     }

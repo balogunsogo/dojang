@@ -47,11 +47,13 @@ export interface TierSpec {
  * Counter the recovery doesn't state a cue lead; it uses Read and defend's,
  * matching the design's “≈ 0.9 / 0.57 / 0.4 s to contact”.
  *
- * Approved deviation (15.1 review): Fight Pace's cover is 3 ticks, not 0.
- * Measured on the real simulation, a buffered fast counter (punch, lead
- * roundhouse) can't beat a cover of 0–1 after a blocked front kick,
- * roundhouse or lead roundhouse, so 8 / 10 was out of reach; at 3 every
- * Fight Pace technique is punishable. Engine timing is unchanged.
+ * Approved deviation: Fight Pace's cover is 8 ticks, not 0 (provisional,
+ * 15.2 review; to be confirmed on a physical phone in 15.4). Measured on the
+ * real simulation, a buffered fast counter can't beat a cover of 0–1 after
+ * a blocked front kick, roundhouse or lead roundhouse, so 8 / 10 was out of
+ * reach. At 3 every technique is punishable with a press during blockstun;
+ * 8 also admits a press up to about 300 ms after the block (a realistic touch
+ * reaction). Engine timing is unchanged.
  *
  * Adjustable for device UAT: see `applyTuning` (dev / UAT builds only).
  */
@@ -69,7 +71,7 @@ export const TIERS: Record<DrillId, Record<Tier, TierSpec>> = {
   'counter-recovery': {
     1: { attempts: 8, pass: 6, cueLead: 45, window: 0, cover: 36, techniques: ['front'], zones: ['body'], feint: 0, moving: false },
     2: { attempts: 8, pass: 6, cueLead: 24, window: 0, cover: 12, techniques: ['front', 'round'], zones: ['body'], feint: 0, moving: false },
-    3: { attempts: 10, pass: 8, cueLead: 12, window: 0, cover: 3, techniques: ['front', 'round', 'side', 'leadRound'], zones: ['body', 'head'], feint: 0, moving: false },
+    3: { attempts: 10, pass: 8, cueLead: 12, window: 0, cover: 8, techniques: ['front', 'round', 'side', 'leadRound'], zones: ['body', 'head'], feint: 0, moving: false },
   },
 };
 

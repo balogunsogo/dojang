@@ -90,9 +90,10 @@ describe('Fight Pace latency model', () => {
     expect(passRate('find-opening', () => opening(18), SEEDS)).toBeGreaterThanOrEqual(0.8);
     expect(passRate('find-opening', () => opening(22), SEEDS)).toBe(0);
   });
-  it('Counter the recovery passes with the counter pressed during blockstun; a press after it is too late', () => {
+  it('Counter the recovery passes with a press up to 300 ms after the block (cover 8); much later is too late', () => {
     expect(passRate('counter-recovery', () => counter(10), SEEDS)).toBe(1);
-    expect(passRate('counter-recovery', () => counter(18), SEEDS)).toBe(0);
+    expect(passRate('counter-recovery', () => counter(18), SEEDS)).toBe(1);
+    expect(passRate('counter-recovery', () => counter(26), SEEDS)).toBe(0);
   });
 });
 
