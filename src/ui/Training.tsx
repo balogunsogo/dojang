@@ -2,8 +2,11 @@ import type { GameSession } from '../game/GameSession';
 import { padLabel } from '../game/input/device';
 import { BELT_REQUIREMENTS, nextBelt, type Progress } from '../game/progress/progress';
 import { useEffect, useState } from 'react';
-import { activityById, CORE_ACTIVITIES } from '../game/training/activities';
-import { how } from '../game/training/Coach';
+import { ADVANCED_ACTIVITIES, activityById, CORE_ACTIVITIES, parseTier, recommendedTier, tierKey } from '../game/training/activities';
+import { nextStepLine, outcomeCounts } from '../game/training/advancedCopy';
+import { type DrillId, type Tier, TIER_NAME, TIERS } from '../game/training/partner';
+import { advancedCounts } from './AdvancedTraining';
+import { how, type InputScheme } from '../game/training/Coach';
 import { useGameStore } from '../store/useGameStore';
 import { PrimaryButton, QuietButton, useGamepadNav } from './kit';
 import { WatchReplay } from './Replay';
@@ -30,11 +33,12 @@ export function TrainingHudView() {
   if (!h) return null;
   const scheme = coach?.scheme ?? 'keyboard';
   const step = h.nextStep ? activityById(activityId).steps?.find((st) => st.label === h.nextStep) : undefined;
+  const adv = h.kind === 'advanced' ? activityById(activityId).id : null;
   return (
-    <div className="hud training" data-testid="training-hud">
+    <div className={`hud training ${adv ? 'advanced' : ''}`} data-testid="training-hud">
       <div className="hud-top train-bar">
         <div className="train-title">
-          <span className="kind">{h.kind === 'practice' ? 'Practice' : h.kind === 'challenge' ? 'Challenge' : 'Drill'}</span>
+          <span className="kind">{h.kind === 'practice' ? 'Practice' : h.kind === 'challenge' ? 'Challenge' : h.kind === 'advanced' ? 'Advanced' : 'Drill'}</span>
           <span className="name">{h.title}</span>
         </div>
         <div className="train-goal" data-testid="training-progress">
@@ -45,10 +49,12 @@ export function TrainingHudView() {
             <span className="time">{h.secondsLeft}</span>
           </div>
         )}
-        <div className="train-stats">
-          <span>Acc {pct(h.accuracy)}</span>
-          {h.combo > 1 && <span className="combo">×{h.combo}</span>}
-        </div>
+        {!adv && (
+          <div className="train-stats">
+            <span>Acc {pct(h.accuracy)}</span>
+            {h.combo > 1 && <span className="combo">×{h.combo}</span>}
+          </div>
+        )}
         {session && !h.done && !h.failed && (
           <button className="tbtn hint" onPointerDown={() => session.coachHint()} aria-label="Hint" title={scheme === 'keyboard' ? 'Hint (H)' : scheme === 'gamepad' ? `Hint (${padLabel('L3')})` : 'Hint'} data-testid="coach-hint">
             Hint
@@ -60,8 +66,10 @@ export function TrainingHudView() {
           </button>
         )}
       </div>
-      <div className="train-hint">
-        {h.nextStep ? (
+      <div className="train-hint" data-testid="training-hint">
+        {adv ? (
+          <AdvancedHint drill={adv} target={h.target} scheme={scheme} />
+        ) : h.nextStep ? (
           <>
             Next: <b>{h.nextStep}</b>
             {step && <span className="how"> · {how(step.accept[0], scheme)}</span>}
@@ -76,7 +84,8 @@ export function TrainingHudView() {
         )}
       </div>
       <CoachTipView />
-      <div className="toasts" role="status" aria-live="polite">
+      {/* Advanced drills announce "Tell" and the outcome word through their own live region. */}
+      <div className="toasts" role={adv ? undefined : 'status'} aria-live={adv ? undefined : 'polite'} aria-hidden={adv ? true : undefined}>
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind}`}>
             <div className="t">{t.text}</div>
@@ -85,6 +94,30 @@ export function TrainingHudView() {
         ))}
       </div>
     </div>
+  );
+}
+
+/** Phase 15 hint line (handoff §6.2): one short line plus the scheme-aware how. */
+function AdvancedHint({ drill, target, scheme }: { drill: string; target: 'body' | 'head' | null; scheme: InputScheme }) {
+  if (drill === 'find-opening')
+    return target ? (
+      <>
+        Target: <b className="tgt adv">{target === 'head' ? 'Head' : 'Body'}</b>
+        <span className="how"> · {how(target, scheme)}</span>
+      </>
+    ) : (
+      <>Watch the guard</>
+    );
+  if (drill === 'counter-recovery')
+    return (
+      <>
+        Defend, then counter<span className="how"> · lead kicks are fastest</span>
+      </>
+    );
+  return (
+    <>
+      Watch for the tell<span className="how"> · {how('block', scheme)}{scheme === 'keyboard' ? ' to block, or step back' : ''}</span>
+    </>
   );
 }
 
@@ -155,6 +188,7 @@ export function TrainingSummary({ session }: { session: GameSession }) {
   useGamepadNav(r ? toMenu : undefined);
   if (!r) return null;
   const a = activityById(r.activity);
+  if (a.kind === 'advanced') return <AdvancedSummary session={session} />;
   const rec = progress.records[r.activity];
   const idx = CORE_ACTIVITIES.findIndex((x) => x.id === a.id);
   const next = idx >= 0 ? CORE_ACTIVITIES[idx + 1] : undefined;
@@ -241,6 +275,122 @@ export function TrainingSummary({ session }: { session: GameSession }) {
             </QuietButton>
             <WatchReplay onWatch={() => useReplay.getState().open({ kind: 'match' })} />
             <QuietButton onClick={toMenu}>Main menu</QuietButton>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Phase 15 results (handoff §7): the same ink column; facts, outcomes, one next step, no belt block. */
+function AdvancedSummary({ session }: { session: GameSession }) {
+  const r = useGameStore((s) => s.trainingResult)!;
+  const progress = useGameStore((s) => s.progress);
+  const startTraining = useGameStore((s) => s.startTraining);
+  const toMenu = useGameStore((s) => s.toMenu);
+  const a = activityById(r.activity);
+  const id = a.id as DrillId;
+  const tier = (parseTier(r.activity) ?? 1) as Tier;
+  const spec = TIERS[id][tier];
+  const passed = r.completed;
+  const rec = progress.records[r.activity];
+  const counts = outcomeCounts(id, r.outcomes);
+  const advIdx = ADVANCED_ACTIVITIES.findIndex((x) => x.id === id);
+  const nextDrill = ADVANCED_ACTIVITIES[advIdx + 1];
+  const retry = () => {
+    useGameStore.setState({ trainingResult: null, trainingHud: null });
+    session.rematch();
+  };
+  const trainingMenu = () => {
+    toMenu();
+    useGameStore.getState().setMenuPanel('training');
+  };
+  const go = (key: string) => startTraining(key);
+  // Title and primary action (§7.2).
+  let primary: [string, () => void, string];
+  if (!passed) primary = ['Retry', retry, 'retry-activity'];
+  else if (tier < 3) primary = [`Next: ${TIER_NAME[(tier + 1) as Tier]}`, () => go(tierKey(id, (tier + 1) as Tier)), 'next-tier'];
+  else if (nextDrill) primary = [`Next drill: ${nextDrill.title}`, () => go(tierKey(nextDrill.id, recommendedTier(progress, nextDrill.id))), 'next-drill'];
+  else primary = ['Training menu', trainingMenu, 'training-menu'];
+  // [label, short label (phone landscape), value, sub-line, short sub-line]
+  const median = r.medianMs !== undefined ? `${Math.round(r.medianMs)} ms` : '—';
+  const passes = `${r.hits} of ${spec.attempts}`;
+  const facts: [string, string, string, string, string][] = [['Score', 'Score', String(r.score), 'out of 100', 'of 100']];
+  if (id === 'find-opening') {
+    facts.push(['Clean openings', 'Openings', passes, `pass mark ${spec.pass}`, `pass ${spec.pass}`]);
+    facts.push(['Sharp', 'Sharp', String(r.outcomes?.sharp ?? 0), 'first half of the window', 'early half']);
+  } else if (id === 'react-defend') {
+    facts.push(['Reads', 'Reads', passes, `pass mark ${spec.pass}`, `pass ${spec.pass}`]);
+    facts.push(['Median reaction', 'Reaction', median, 'from the tell', 'median']);
+  } else {
+    facts.push(['Counters', 'Counters', passes, `pass mark ${spec.pass}`, `pass ${spec.pass}`]);
+    facts.push(['Median counter gap', 'Counter gap', median, 'after you could move', 'median']);
+  }
+  const bestSub = passed && rec?.completions === 1 ? 'first pass' : rec && rec.bestScore > r.score ? 'earlier run' : 'this run';
+  facts.push([`Best at ${TIER_NAME[tier]}`, 'Best', String(rec?.bestScore ?? r.score), bestSub, TIER_NAME[tier]]);
+  return (
+    <div className="overlay match-panel adv-results" role="dialog" aria-modal="true" aria-label="Training results" data-testid="training-summary">
+      <div className="panel-col">
+        <div className="adv-main">
+          <p className="context">
+            Training · Advanced · {a.title} · {TIER_NAME[tier]}
+          </p>
+          <h1 className="title" data-testid="adv-result-title">
+            {passed ? 'Passed' : 'Not yet'}
+          </h1>
+          <div className="panel-scroll">
+            <dl className="facts results adv-facts">
+              {facts.map(([k, short, v, sub, shortSub]) => (
+                <div key={k}>
+                  <dt>
+                    <span className="long">{k}</span>
+                    <span className="short">
+                      {short}
+                    </span>
+                  </dt>
+                  <dd>{v}</dd>
+                  <dd className="sub">
+                    <span className="long">{sub}</span>
+                    <span className="short">
+                      {shortSub}
+                    </span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {counts.length > 0 && (
+              <>
+                <h2 className="group-label">Outcomes</h2>
+                <p className="adv-outcomes" data-testid="adv-outcomes">
+                  {counts.map(([label, n]) => (
+                    <span key={label}>
+                      {label} <b>{n}</b>
+                    </span>
+                  ))}
+                </p>
+              </>
+            )}
+            <h2 className="group-label">Next step</h2>
+            <p className="body-copy" data-testid="adv-next-step">
+              {nextStepLine(id, r.outcomes, tier)}
+            </p>
+            <p className="caption adv-progress-line">Advanced training · {advancedCounts(progress)}</p>
+          </div>
+        </div>
+        <div className="actions">
+          <PrimaryButton hint="Enter" autoFocus testid={primary[2]} onClick={primary[1]}>
+            {primary[0]}
+          </PrimaryButton>
+          <div className="foot-row">
+            {passed && <QuietButton onClick={retry} testid="retry-activity">Retry</QuietButton>}
+            {!passed && tier > 1 && (
+              <QuietButton onClick={() => go(tierKey(id, (tier - 1) as Tier))} testid="lower-tier">
+                Try {TIER_NAME[(tier - 1) as Tier]}
+              </QuietButton>
+            )}
+            {primary[2] !== 'training-menu' && <QuietButton onClick={trainingMenu}>Training menu</QuietButton>}
+            <WatchReplay onWatch={() => useReplay.getState().open({ kind: 'match' })} />
+            {!(passed && tier === 3) && <QuietButton onClick={toMenu}>Main menu</QuietButton>}
           </div>
         </div>
       </div>

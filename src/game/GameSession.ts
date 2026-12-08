@@ -599,7 +599,11 @@ export class GameSession {
     }
     t.feedback.length = 0;
     if (t.finished && !this.trainingReported) {
-      if (t.done) audio.fanfare();
+      // A pass plays the chime (advanced: the single existing chime, handoff §7.2).
+      if (t.done) {
+        if (t.script) audio.milestone();
+        else audio.fanfare();
+      }
       this.finishTraining();
     }
   }

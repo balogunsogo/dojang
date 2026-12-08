@@ -81,3 +81,59 @@ export function rowProgress(p: Saved, id: string): string {
   if (phrase) return phrase;
   return TIERS_LIST.some((t) => p.records[tierKey(id, t)]) ? 'Not yet passed' : 'Not started';
 }
+
+/* ── Results (handoff §7) ─────────────────────────────────────────── */
+
+/** Outcome words as the toasts show them. */
+export const OUTCOME_LABEL: Record<string, string> = {
+  read: 'Read',
+  held: 'Guard held',
+  late: 'Late',
+  feint: 'Bit the feint',
+  wrongresp: 'Wrong response',
+  sharp: 'Sharp',
+  clean: 'Clean',
+  early: 'Early',
+  wrong: 'Wrong target',
+  nopoint: 'No point',
+  missed: 'Missed',
+  counter: 'Counter',
+  jumped: 'Jumped in',
+  undefended: 'Not defended',
+};
+
+const ORDER: Record<DrillId, string[]> = {
+  'react-defend': ['read', 'held', 'late', 'feint', 'wrongresp'],
+  'find-opening': ['sharp', 'clean', 'early', 'wrong', 'nopoint', 'missed'],
+  'counter-recovery': ['counter', 'late', 'jumped', 'undefended', 'nopoint'],
+};
+const GOOD = new Set(['read', 'sharp', 'clean', 'counter']);
+
+/** Non-zero outcome counts in the drill's order: [label, count]. */
+export function outcomeCounts(id: DrillId, outcomes: Record<string, number> | undefined): [string, number][] {
+  const o = outcomes ?? {};
+  return ORDER[id].filter((k) => (o[k] ?? 0) > 0).map((k) => [OUTCOME_LABEL[k], o[k]]);
+}
+
+const NEXT: Record<string, string> = {
+  held: 'One guard was already up when the tell began. Let it drop between attacks: you read faster from a relaxed stance.',
+  'late/react-defend': 'Raise your guard as the guard drops — watch the hip, not the foot.',
+  feint: 'Fakes caught you. After a tell with no attack, let your guard down again.',
+  wrongresp: 'Block or step out after the tell — don’t strike.',
+  early: 'Kicks hit the guard. Wait for the target to light.',
+  wrong: 'Check the hint line before you kick.',
+  missed: 'Go the moment the target lights.',
+  nopoint: 'Kick from your own distance, fully extended, on the lit zone.',
+  'late/counter-recovery': 'Press the counter during blockstun; lead kicks are fastest.',
+  jumped: 'Let them commit first. Defend, then counter.',
+  undefended: 'Block or step out first, then counter.',
+};
+
+/** One next-step line from the most frequent miss (ties: the drill's order). */
+export function nextStepLine(id: DrillId, outcomes: Record<string, number> | undefined, tier: Tier = 1): string {
+  const o = outcomes ?? {};
+  let best: string | null = null;
+  for (const k of ORDER[id]) if (!GOOD.has(k) && (o[k] ?? 0) > 0 && (best === null || o[k] > o[best])) best = k;
+  if (!best) return tier === 3 ? 'Clean run. Try the next drill.' : 'Clean run. Try the next tier.';
+  return NEXT[`${best}/${id}`] ?? NEXT[best];
+}
