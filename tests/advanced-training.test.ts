@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { CombatWorld } from '../src/game/combat/CombatWorld';
 import { type AttackKind, emptyIntent, type FighterIntent } from '../src/game/input/actions';
 import { ACHIEVEMENTS } from '../src/game/profile/achievements';
-import { applyEvent, emptyView, fold } from '../src/game/profile/fold';
+import { applyEvent, combineBaseline, emptyView, fold } from '../src/game/profile/fold';
 import { Profile } from '../src/game/profile/profile';
 import type { ProgressEvent } from '../src/game/profile/types';
-import { BELT_REQUIREMENTS, defaultProgress, recordTraining, type TrainingResult } from '../src/game/progress/progress';
-import { ACTIVITIES, activityById, ADVANCED_ACTIVITIES, advancedProgress, CORE_ACTIVITIES, recommendedTier } from '../src/game/training/activities';
+import { BELT_REQUIREMENTS, defaultProgress, migrate, recordTraining, type TrainingResult } from '../src/game/progress/progress';
+import { ReplayRecorder } from '../src/game/replay/recorder';
+import { ACTIVITIES, activityById, ADVANCED_ACTIVITIES, advancedProgress, advancedTitle, CORE_ACTIVITIES, highestTierPassed, parseTier, recommendedTier } from '../src/game/training/activities';
 import { Coach, type InputScheme } from '../src/game/training/Coach';
 import { applyTuning, type DrillId, FEINT_PARITY_TICKS, PartnerScript, planRun, type Tier, TIERS } from '../src/game/training/partner';
 import type { FeedbackCode } from '../src/game/training/TrainingController';
@@ -42,7 +43,7 @@ function makeWorld(dist: number) {
  * (before world.step, as GameSession does), `policy` the player's.
  * `edit` may rewrite the seeded plan before the run (forcing a technique).
  */
-function run(drill: DrillId, tier: Tier, policy: Policy, opts: { seed?: number; edit?: (s: PartnerScript) => void; max?: number } = {}) {
+function run(drill: DrillId, tier: Tier, policy: Policy, opts: { seed?: number; edit?: (s: PartnerScript) => void; max?: number; onStep?: (w: CombatWorld, codes: string[]) => void } = {}) {
   const w = makeWorld(drill === 'find-opening' ? 1.0 : 1.25);
   const t = new TrainingController(activityById(drill), { tier, seed: opts.seed ?? 7 });
   const s = t.script!;
@@ -67,6 +68,10 @@ function run(drill: DrillId, tier: Tier, policy: Policy, opts: { seed?: number; 
     const n = t.feedback.length;
     t.update(w);
     for (let k = n; k < t.feedback.length; k++) log.push(t.feedback[k].text);
+    opts.onStep?.(
+      w,
+      t.feedback.slice(n).map((f) => f.code ?? ''),
+    );
     w.events.length = 0;
   }
   return { t, s, w, log, ds, ticks };
@@ -470,7 +475,10 @@ describe('cloud events', () => {
     const { tier: _t, outcomes: _o, medianMs: _m, ...legacy } = full;
     const a = applyEvent(emptyView(), e);
     const b = applyEvent(emptyView(), { ...e, payload: { result: legacy } });
-    expect(a).toEqual(b);
+    // Identical apart from the one optional field a pre-15 client never computes (15.2: bestMs).
+    const { bestMs, ...rest } = a.progress.records['counter-recovery/3'];
+    expect(bestMs).toBe(full.medianMs);
+    expect({ ...a, progress: { ...a.progress, records: { 'counter-recovery/3': rest } } }).toEqual(b);
     expect(a.progress.completed).toEqual(['counter-recovery/3']);
     // Garbage in the new fields doesn't break the fold either.
     expect(() => applyEvent(emptyView(), { ...e, payload: { result: { ...full, tier: 9, outcomes: null, medianMs: 'x' } as unknown as TrainingResult } })).not.toThrow();
@@ -593,5 +601,165 @@ describe('tuning (device UAT)', () => {
       applyTuning('');
     }
     expect(TIERS['react-defend'][1]).toMatchObject({ attempts: 10, pass: 8 });
+  });
+});
+
+// ---- Step 15.2: progress and replay ----------------------------------------
+
+const advResult = (activity: string, completed: boolean, medianMs?: number): TrainingResult => ({
+  activity,
+  completed,
+  attempts: 10,
+  hits: completed ? 9 : 4,
+  accuracy: completed ? 0.9 : 0.4,
+  score: completed ? 90 : 40,
+  time: 30,
+  bestCombo: 3,
+  landed: {},
+  tier: Number(activity.split('/')[1]) as Tier,
+  outcomes: { read: completed ? 9 : 4 },
+  ...(medianMs === undefined ? {} : { medianMs }),
+});
+
+describe('15.2 records: bestMs', () => {
+  it('keeps the lowest median of passed runs per tier; failed runs and drills without a median leave it alone', () => {
+    let p = defaultProgress();
+    p = recordTraining(p, advResult('react-defend/2', false, 150));
+    expect('bestMs' in p.records['react-defend/2']).toBe(false);
+    p = recordTraining(p, advResult('react-defend/2', true, 320));
+    p = recordTraining(p, advResult('react-defend/2', true, 280));
+    p = recordTraining(p, advResult('react-defend/2', true, 300));
+    p = recordTraining(p, advResult('react-defend/2', false, 100));
+    expect(p.records['react-defend/2'].bestMs).toBe(280);
+    p = recordTraining(p, advResult('find-opening/1', true));
+    expect('bestMs' in p.records['find-opening/1']).toBe(false);
+    p = recordTraining(p, advResult('react-defend/3', true, 400));
+    expect(p.records['react-defend/3'].bestMs).toBe(400); // per tier
+  });
+
+  it('core records keep their exact shape (no bestMs key)', () => {
+    const p = recordTraining(defaultProgress(), { activity: 'body10', completed: true, attempts: 12, hits: 10, accuracy: 0.83, score: 10, time: 31, bestCombo: 4, landed: { round: 10 } });
+    expect(Object.keys(p.records.body10).sort()).toEqual(['attempts', 'bestAccuracy', 'bestCombo', 'bestScore', 'bestTime', 'completions']);
+  });
+
+  it('migrate keeps a valid bestMs and drops garbage, field by field', () => {
+    const m = migrate({
+      records: {
+        'react-defend/1': { completions: 1, attempts: 2, bestAccuracy: 0.9, bestScore: 90, bestTime: 20, bestCombo: 5, bestMs: 310 },
+        'counter-recovery/1': { completions: 1, attempts: 1, bestMs: 'fast' },
+        body10: { completions: 1, attempts: 1, bestAccuracy: 0.8, bestScore: 10, bestTime: 30, bestCombo: 3 },
+      },
+    });
+    expect(m.records['react-defend/1'].bestMs).toBe(310);
+    expect('bestMs' in m.records['counter-recovery/1']).toBe(false);
+    expect('bestMs' in m.records.body10).toBe(false);
+  });
+
+  it('baseline merge keeps the lower bestMs (and adds none where neither has one)', () => {
+    const rec = (bestMs?: number) => ({ completions: 1, attempts: 1, bestAccuracy: 0, bestScore: 50, bestTime: null, bestCombo: 0, ...(bestMs === undefined ? {} : { bestMs }) });
+    const pay = (records: Record<string, ReturnType<typeof rec>>) => ({
+      progress: { ...(({ fighter: _f, ...x }) => x)(defaultProgress()), records },
+      tournament: { nextNumber: 1, history: [], totals: { entered: 0, titles: 0, best: null } },
+      retro: [],
+    });
+    const out = combineBaseline(pay({ 'react-defend/1': rec(300), body10: rec() }), pay({ 'react-defend/1': rec(260), body10: rec(), 'find-opening/1': rec() }), 'max');
+    expect(out.progress.records['react-defend/1'].bestMs).toBe(260);
+    expect('bestMs' in out.progress.records.body10).toBe(false);
+    expect('bestMs' in out.progress.records['find-opening/1']).toBe(false);
+  });
+
+  it('two devices: the same runs fold to the same records, bests and mastery in any order, with no double counting', () => {
+    const a = new Profile(new MemKV(), () => new Date('2026-12-08T10:00:00Z'));
+    const b = new Profile(new MemKV(), () => new Date('2026-12-08T11:00:00Z'));
+    const r1 = run('counter-recovery', 3, counterWith('leadRound'), { seed: 3 }).t.result();
+    const r2 = run('react-defend', 1, guardAfter(14), { seed: 4 }).t.result();
+    const r3 = run('find-opening', 1, kickOpening(0), { seed: 5 }).t.result();
+    a.record('training.finished', { result: r1 });
+    a.record('training.finished', { result: r2 });
+    b.record('training.finished', { result: r3 });
+    b.record('training.finished', { result: { ...r2, medianMs: (r2.medianMs ?? 0) + 50 } });
+    const all = [...a.events, ...b.events];
+    const v1 = fold([], all);
+    const v2 = fold([], [...b.events, ...a.events, ...a.events]); // other order + a resent batch
+    expect(v2).toEqual(v1);
+    expect(v1.progress.records['react-defend/1']).toMatchObject({ completions: 2, attempts: 2, bestMs: r2.medianMs });
+    expect(v1.progress.records['counter-recovery/3'].bestMs).toBe(r1.medianMs);
+    expect(v1.progress.landed.leadRound).toBe(r1.landed.leadRound);
+    expect(v1.progress.landed.round).toBe(r3.landed.round);
+    expect(advancedProgress(v1.progress)).toEqual({ drills: 2, tiers: 3 });
+  });
+});
+
+describe('15.2 keys and titles', () => {
+  it('parses per-tier keys and the highest tier passed', () => {
+    expect(parseTier('react-defend/2')).toBe(2);
+    expect(parseTier('react-defend')).toBeUndefined();
+    expect(parseTier('react-defend/7')).toBeUndefined();
+    const p = { completed: ['find-opening/1', 'find-opening/3', 'body10'] };
+    expect(highestTierPassed(p, 'find-opening')).toBe(3);
+    expect(highestTierPassed(p, 'react-defend')).toBe(0);
+    expect(advancedTitle('counter-recovery/3')).toBe('Counter the recovery · Fight Pace');
+    expect(advancedTitle('body10')).toBeNull();
+    expect(advancedTitle('body10/2')).toBeNull();
+    expect(advancedTitle('nonsense/1')).toBeNull();
+  });
+
+  it('the target ring marks the opening zone (core activities unchanged)', () => {
+    expect(new TrainingController(activityById('body10')).ringTarget).toBe('body');
+    expect(new TrainingController(activityById('practice')).ringTarget).toBe('body');
+    expect(new TrainingController(activityById('head5')).ringTarget).toBe('head');
+    expect(new TrainingController(activityById('react-defend'), { tier: 1 }).ringTarget).toBeNull();
+    const t2 = new TrainingController(activityById('find-opening'), { tier: 2, seed: 7 });
+    expect(t2.ringTarget).toBe(planRun('find-opening', 2, 7)[0].zone);
+    expect(new TrainingController(activityById('find-opening'), { tier: 3 }).ringTarget).toBeNull(); // Fight Pace: only once it opens
+  });
+});
+
+describe('15.2 replay', () => {
+  const META = { ids: ['jae', 'hana'] as [string, string], belts: ['white', 'black'] as [string, string], names: ['Jae', 'Ha-na'] as [string, string], me: 0 as const, mode: 'training' as const, online: false, couch: false };
+  function recorded(drill: DrillId, tier: Tier, policy: Policy, meta: typeof META & { activity?: string }) {
+    const rec = new ReplayRecorder(meta);
+    const r = run(drill, tier, policy, {
+      onStep: (w, codes) => {
+        rec.tick(w, w.events);
+        for (const c of codes) rec.training(c);
+      },
+    });
+    rec.complete(null);
+    const set = rec.seal();
+    return { r, set: set! };
+  }
+
+  it('counters and sharp openings become labelled training highlights; other outcomes do not', () => {
+    const counter = recorded('counter-recovery', 3, counterWith('leadRound'), { ...META, activity: 'counter-recovery/3' });
+    expect(counter.set.clips.length).toBeGreaterThan(0);
+    expect(counter.set.clips.every((c) => c.label === 'Counterattack')).toBe(true);
+    expect(counter.set.meta.activity).toBe('counter-recovery/3');
+    const opening = recorded('find-opening', 1, kickOpening(0), { ...META, activity: 'find-opening/1' });
+    expect(opening.set.clips.map((c) => c.label)).toContain('Clean opening');
+    // Reads are not highlights (the partner's kick is blocked; nothing scores).
+    const react = recorded('react-defend', 1, guardAfter(10), META);
+    expect(react.set.clips.some((c) => c.label === 'Counterattack' || c.label === 'Clean opening' || c.label === 'Training combination')).toBe(false);
+  });
+
+  it('a set without activity (pre-15 meta) still records and seals; core “rep” is unchanged', () => {
+    const rec = new ReplayRecorder(META);
+    const w = makeWorld(1.0);
+    for (let i = 0; i < 30; i++) {
+      w.step([emptyIntent(), emptyIntent()]);
+      rec.tick(w, w.events);
+      w.events.length = 0;
+    }
+    rec.training('rep');
+    rec.training('read');
+    for (let i = 0; i < 200; i++) {
+      w.step([emptyIntent(), emptyIntent()]);
+      rec.tick(w, w.events);
+      w.events.length = 0;
+    }
+    rec.complete(null);
+    const set = rec.seal()!;
+    expect(set.meta.activity).toBeUndefined();
+    expect(set.clips.map((c) => c.label)).toEqual(['Training combination']);
   });
 });
