@@ -46,6 +46,14 @@ export interface TierSpec {
  * constants, to be confirmed in playtest (partner-side values only).
  * Counter the recovery doesn't state a cue lead; it uses Read and defend's,
  * matching the design's “≈ 0.9 / 0.57 / 0.4 s to contact”.
+ *
+ * Approved deviation (15.1 review): Fight Pace's cover is 3 ticks, not 0.
+ * Measured on the real simulation, a buffered fast counter (punch, lead
+ * roundhouse) can't beat a cover of 0–1 after a blocked front kick,
+ * roundhouse or lead roundhouse, so 8 / 10 was out of reach; at 3 every
+ * Fight Pace technique is punishable. Engine timing is unchanged.
+ *
+ * Adjustable for device UAT: see `applyTuning` (dev / UAT builds only).
  */
 export const TIERS: Record<DrillId, Record<Tier, TierSpec>> = {
   'react-defend': {
@@ -61,9 +69,41 @@ export const TIERS: Record<DrillId, Record<Tier, TierSpec>> = {
   'counter-recovery': {
     1: { attempts: 8, pass: 6, cueLead: 45, window: 0, cover: 36, techniques: ['front'], zones: ['body'], feint: 0, moving: false },
     2: { attempts: 8, pass: 6, cueLead: 24, window: 0, cover: 12, techniques: ['front', 'round'], zones: ['body'], feint: 0, moving: false },
-    3: { attempts: 10, pass: 8, cueLead: 12, window: 0, cover: 0, techniques: ['front', 'round', 'side', 'leadRound'], zones: ['body', 'head'], feint: 0, moving: false },
+    3: { attempts: 10, pass: 8, cueLead: 12, window: 0, cover: 3, techniques: ['front', 'round', 'side', 'leadRound'], zones: ['body', 'head'], feint: 0, moving: false },
   },
 };
+
+/** The shipped table, kept so tuning can always be reset. */
+const DEFAULT_TIERS: Record<DrillId, Record<Tier, TierSpec>> = JSON.parse(JSON.stringify(TIERS));
+const TUNABLE = ['attempts', 'pass', 'cueLead', 'window', 'cover', 'feint'] as const;
+type Tunable = (typeof TUNABLE)[number];
+
+/**
+ * Real-device UAT: override partner-side numbers without a rebuild, e.g.
+ * `counter-recovery.3.cover=4,react-defend.3.cueLead=14`. Each call starts
+ * from the shipped table; unknown or invalid entries are ignored. Runs
+ * already in progress keep their values. Returns the overrides applied.
+ * Frame data and combat timing are never tunable.
+ */
+export function applyTuning(spec: string | null | undefined): string[] {
+  for (const d of Object.keys(DEFAULT_TIERS) as DrillId[]) for (const t of TIERS_LIST) Object.assign(TIERS[d][t], DEFAULT_TIERS[d][t]);
+  const applied: string[] = [];
+  for (const part of (spec ?? '').split(/[,;\s]+/)) {
+    const m = /^([a-z-]+)\.([123])\.([a-zA-Z]+)=(-?[\d.]+)$/.exec(part);
+    if (!m) continue;
+    const [, drill, tier, key, raw] = m;
+    const row = TIERS[drill as DrillId]?.[Number(tier) as Tier];
+    const v = Number(raw);
+    if (!row || !(TUNABLE as readonly string[]).includes(key) || !Number.isFinite(v)) continue;
+    const ok = key === 'feint' ? v >= 0 && v <= 1 : Number.isInteger(v) && v >= 0 && v <= 600;
+    if (!ok) continue;
+    if ((key === 'attempts' || key === 'pass') && v < 1) continue;
+    row[key as Tunable] = v;
+    if (row.pass > row.attempts) row.pass = row.attempts;
+    applied.push(`${drill}.${tier}.${key}=${v}`);
+  }
+  return applied;
+}
 
 /** Waits between attempts (ticks): openings 1.2–2.4 s (discovery); attacks 1.0–1.6 s. */
 const OPEN_WAIT: [number, number] = [72, 144];
