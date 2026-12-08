@@ -70,13 +70,15 @@ const OPEN_WAIT: [number, number] = [72, 144];
 const ATTACK_WAIT: [number, number] = [60, 96];
 /** The half step of the tell: forward footwork for at most this many ticks. */
 export const HALF_STEP_TICKS = 12;
-const HALF_STEP_SPEED = 0.5;
+const HALF_STEP_SPEED = 0.25;
 /** Feint parity is asserted over this many cue ticks. */
 export const FEINT_PARITY_TICKS = 12;
 /** After a feint, the guard stays down this long before covering. */
 const FEINT_HOLD = 18;
-/** Standoff for attacking drills: close in when farther, attack only within reach. */
+/** Standoff for attacking drills: hold it while waiting, attack only within reach. */
 const STANDOFF = 1.25;
+/** A still opening partner returns to kicking range while guarded (undoing knockback). */
+const OPEN_RANGE = 1.0;
 const REACH = 1.35;
 /** An attack that hasn't started this long after the cue ended was interrupted. */
 const ATTACK_GIVE_UP = 20;
@@ -172,11 +174,10 @@ export class PartnerScript {
     this.phaseStart = now;
   }
 
-  /** The planned cue is over: cover (or done after the last). */
-  private advance(now: number): PartnerPhase {
+  /** The planned cue is over: cover (or done after the last; both re-guard). */
+  private advance(now: number) {
     this.index++;
     this.go(this.index >= this.plan.length ? 'done' : 'cover', now);
-    return this.phase;
   }
 
   /** The current attempt is over (the controller judged it): cover, then wait for the next. */
@@ -221,11 +222,14 @@ export class PartnerScript {
     it.height = 'body';
 
     if (this.phase === 'done' || !cur) {
+      // The schedule is over: stay covered (the last attempt is judged against the guard too).
       this.phase = 'done';
+      it.guard = true;
     } else if (this.phase === 'wait') {
       it.guard = true;
       if (this.drill === 'find-opening') {
         if (spec.moving) this.circle(it, ux, uz, d);
+        else this.holdRange(it, ux, uz, d, OPEN_RANGE);
         if (now - this.phaseStart >= cur.wait && me.actionable) {
           this.go('open', now);
           this.openTick = now;
@@ -233,10 +237,7 @@ export class PartnerScript {
           it.guard = false;
         }
       } else {
-        if (d > STANDOFF + 0.05) {
-          it.moveX = ux * 0.6;
-          it.moveZ = uz * 0.6;
-        }
+        this.holdRange(it, ux, uz, d, STANDOFF);
         if (now - this.phaseStart >= cur.wait && d <= REACH && me.actionable) {
           this.go('cue', now);
           this.cueTick = now;
@@ -267,14 +268,17 @@ export class PartnerScript {
       if (this.snapState === 'attack') {
         if (!this.sawAttack) this.attackTick = now - 1;
         this.sawAttack = true;
-        // Fight Pace: re-guard on the very tick the recovery ends (cover 0).
-        it.guard = this.drill === 'counter-recovery' && spec.cover === 0;
       } else if (this.sawAttack) {
+        // Keyed off the partner's own state, not wall ticks: recoveredTick is its
+        // first free tick (seen in the snapshot), and it re-guards `cover` ticks
+        // later. Cover 0 (Fight Pace) means the first tick it can react to being
+        // free, which is the tick after (the guard is a per-tick intent).
         if (this.recoveredTick < 0) this.recoveredTick = now - 1;
-        const coverAt = this.recoveredTick + (this.drill === 'counter-recovery' ? spec.cover : 0);
+        const coverAt = this.recoveredTick + Math.max(1, this.drill === 'counter-recovery' ? spec.cover : 0);
         if (now >= coverAt) {
-          if (this.coverTick < 0) this.coverTick = this.drill === 'counter-recovery' && spec.cover === 0 ? this.recoveredTick : now;
-          it.guard = this.advance(now) !== 'done';
+          this.coverTick = now;
+          this.advance(now);
+          it.guard = true;
         }
       } else if (now - this.phaseStart > ATTACK_GIVE_UP) {
         // The attack never started (the partner was hit or stunned): the attempt is over.
@@ -282,13 +286,17 @@ export class PartnerScript {
         this.advance(now);
       }
     } else if (this.phase === 'feint') {
-      if (now - this.phaseStart >= FEINT_HOLD) it.guard = this.advance(now) !== 'done';
+      if (now - this.phaseStart >= FEINT_HOLD) {
+        this.advance(now);
+        it.guard = true;
+      }
     } else if (this.phase === 'open') {
       if (spec.moving) this.circle(it, ux, uz, d);
       if (now - this.openTick >= spec.window) {
         this.openExpired = true;
         this.openTick = -1;
-        it.guard = this.advance(now) !== 'done';
+        this.advance(now);
+        it.guard = true;
       }
     }
 
@@ -300,6 +308,14 @@ export class PartnerScript {
     // Stay well inside the mat.
     if (Math.abs(me.x) > 2.8) it.moveX -= Math.sign(me.x);
     if (Math.abs(me.z) > 2.8) it.moveZ -= Math.sign(me.z);
+  }
+
+  /** Step in or out (guarded) toward distance `want`, with a small dead zone. */
+  private holdRange(it: FighterIntent, ux: number, uz: number, d: number, want: number) {
+    if (Math.abs(d - want) <= 0.05) return;
+    const k = d > want ? 0.6 : -0.6;
+    it.moveX = ux * k;
+    it.moveZ = uz * k;
   }
 
   /** The existing moving behaviour (circle and keep 1.6 m), with this script's own seeded rng. */
