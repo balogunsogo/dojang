@@ -1,4 +1,5 @@
 import type { AttackKind } from '../input/actions';
+import { TIER_NAME } from './partner';
 
 export type ActivityKind = 'practice' | 'challenge' | 'drill' | 'advanced';
 export type TargetMode = 'none' | 'body' | 'head' | 'alternate' | 'any';
@@ -210,9 +211,27 @@ export function advancedProgress(p: { completed: readonly string[] }): { drills:
   return { drills, tiers };
 }
 
+/** The tier of a per-tier key ('react-defend/2' → 2); undefined for a plain id. */
+export function parseTier(key: string): 1 | 2 | 3 | undefined {
+  const t = Number(key.split('/')[1]);
+  return t === 1 || t === 2 || t === 3 ? t : undefined;
+}
+
+/** “Read and defend · Sharp” for an advanced per-tier key (replay title); null for anything else. */
+export function advancedTitle(key: string): string | null {
+  const tier = parseTier(key);
+  const a = activityById(key);
+  return tier && a.kind === 'advanced' && a.id === key.split('/')[0] ? `${a.title} · ${TIER_NAME[tier]}` : null;
+}
+
+/** The highest tier passed for an advanced drill (0 = not started). */
+export function highestTierPassed(p: { completed: readonly string[] }, id: string): 0 | 1 | 2 | 3 {
+  let best: 0 | 1 | 2 | 3 = 0;
+  for (const t of [1, 2, 3] as const) if (p.completed.includes(tierKey(id, t))) best = t;
+  return best;
+}
+
 /** The tier the menu pre-selects: the highest passed plus one, capped at Fight Pace. */
 export function recommendedTier(p: { completed: readonly string[] }, id: string): 1 | 2 | 3 {
-  let best = 0;
-  for (const t of [1, 2, 3] as const) if (p.completed.includes(tierKey(id, t))) best = t;
-  return Math.min(3, best + 1) as 1 | 2 | 3;
+  return Math.min(3, highestTierPassed(p, id) + 1) as 1 | 2 | 3;
 }

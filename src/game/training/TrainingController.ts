@@ -180,6 +180,19 @@ export class TrainingController {
     return this.done || this.failed;
   }
 
+  /**
+   * The zone the existing target ring marks (no allocation; read every
+   * frame). Core activities: as before. Find the opening: the opening's zone
+   * while open (and ahead of it below Fight Pace). Other advanced drills: none
+   * (their cue ring is 15.3).
+   */
+  get ringTarget(): 'body' | 'head' | null {
+    const s = this.script;
+    if (!s) return this.target ?? (this.activity.target === 'any' ? 'body' : null);
+    if (s.drill !== 'find-opening' || s.phase === 'done') return null;
+    return s.phase === 'open' || !s.spec.moving ? s.zone : null;
+  }
+
   /** Process this tick's combat events (call after world.step, before events are cleared). */
   update(world: CombatWorld) {
     if (this.finished) return;
@@ -500,8 +513,7 @@ export class TrainingController {
         hits: this.passes,
         accuracy: this.resolved ? this.passes / this.resolved : 0,
         combo: this.combo,
-        // The lit zone: while open, and ahead of the opening below Fight Pace.
-        target: s.drill === 'find-opening' && s.phase !== 'done' && (s.phase === 'open' || !s.spec.moving) ? s.zone : null,
+        target: this.ringTarget,
         nextStep: null,
         done: this.done,
         failed: this.failed,

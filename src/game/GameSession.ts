@@ -19,7 +19,8 @@ import { DynamicResolution, type QualityProfile } from './render/quality';
 import { CompetitiveRules } from './rules/competitive/CompetitiveRules';
 import { ArcadeRules, type Ruleset } from './rules/rules';
 import type { Belt, TrainingResult } from './progress/progress';
-import { activityById } from './training/activities';
+import { activityById, parseTier } from './training/activities';
+import { loadTuning } from './training/tuning';
 import { Coach, type CoachTip, type InputScheme } from './training/Coach';
 import { TrainingController, type TrainingHud } from './training/TrainingController';
 import { TrainingRules } from './training/TrainingRules';
@@ -169,7 +170,7 @@ export class GameSession {
           : ArcadeRules;
     this.world = new CombatWorld(rules, [this.defs[0].stats, this.defs[1].stats]);
     if (o.mode === 'training') {
-      this.training = new TrainingController(activityById(o.activity ?? 'practice'));
+      this.training = this.newTraining();
       this.coach = new Coach(this.training.activity, 'keyboard', true);
       this.world.skipIntro = true;
       this.resetTraining();
@@ -202,6 +203,8 @@ export class GameSession {
       couch: this.o.opponent === 'local',
       boundary: this.world.rules.boundary,
       arena: this.arena,
+      // Advanced drills only (core training replays are unchanged).
+      ...(this.training?.script ? { activity: this.training.result().activity } : {}),
     });
     this.o.callbacks.onRecorder?.(r);
     return r;
@@ -248,7 +251,7 @@ export class GameSession {
 
   rematch() {
     if (this.training) {
-      this.training = new TrainingController(this.training.activity);
+      this.training = this.newTraining();
       this.coach = new Coach(this.training.activity, this.inputScheme(), this.coachPrefs.enabled);
       this.publishCoach(true);
       this.trainingReported = false;
@@ -261,6 +264,19 @@ export class GameSession {
   }
 
   /** Training: partner stands in kicking range in front of the player. */
+  /**
+   * A controller for the selected activity. Advanced drills are selected by
+   * their per-tier key ('react-defend/2'); each run (and retry) draws a new
+   * partner schedule. Dev / UAT builds pick up timing overrides here.
+   */
+  private newTraining() {
+    const key = this.o.activity ?? 'practice';
+    const a = activityById(key);
+    if (a.kind !== 'advanced') return new TrainingController(a);
+    loadTuning();
+    return new TrainingController(a, { tier: parseTier(key) ?? 1, seed: (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0 });
+  }
+
   private resetTraining() {
     this.world.resetMatch();
     const [p, partner] = this.world.fighters;
@@ -460,7 +476,7 @@ export class GameSession {
     }
     if (this.training && this.fx) {
       const t = this.training;
-      this.fx.setTarget(t.finished ? null : t.target ?? (t.activity.target === 'any' ? 'body' : null), o.x, o.z, o.yaw);
+      this.fx.setTarget(t.finished ? null : t.ringTarget, o.x, o.z, o.yaw);
     }
     this.fx?.update(dt, this.o.camera, w.fighters);
 
