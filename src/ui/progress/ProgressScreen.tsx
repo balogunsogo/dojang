@@ -8,8 +8,7 @@ import { ago } from '../../game/profile/status';
 import { BELT_ORDER, BELT_REQUIREMENTS, nextBelt } from '../../game/progress/progress';
 import { CHARACTERS } from '../../game/render/characterFactory';
 import { RESULT_NAME } from '../../game/tournament/tournament';
-import { activityById, ADVANCED_ACTIVITIES, advancedProgress, CORE_ACTIVITIES, highestTierPassed } from '../../game/training/activities';
-import { TIER_NAME } from '../../game/training/partner';
+import { activityById, ADVANCED_ACTIVITIES, advancedProgress, CORE_ACTIVITIES } from '../../game/training/activities';
 import { type MenuPanel, useGameStore } from '../../store/useGameStore';
 import { useAccount } from '../../store/useAccount';
 import { useTournament } from '../../store/useTournament';
@@ -138,7 +137,9 @@ function Numeral({ label, value, sub, testid }: { label: string; value: string; 
 
 function Overview({ input, go }: { input: AchievementInput; go(p: MenuPanel): void }) {
   const p = input.progress;
+  const t = input.totals;
   const done = CORE_ACTIVITIES.filter((a) => p.completed.includes(a.id)).length;
+  const earned = ACHIEVEMENTS.filter((a) => a.measure(input).value >= a.measure(input).goal).length;
   const adv = advancedProgress(p);
   const nb = nextBelt(p.belt);
   const reqs = nb ? BELT_REQUIREMENTS[nb] : [];
@@ -149,15 +150,14 @@ function Overview({ input, go }: { input: AchievementInput; go(p: MenuPanel): vo
         <dl className="numerals">
           <Numeral testid="num-matches" label="Matches" value={String(p.matches.played)} sub={p.matches.played ? `${p.matches.won} won · ${pct(p.matches.won, p.matches.played)}` : 'Your first match is one tap away'} />
           <Numeral testid="num-training" label="Training" value={`${done} / ${CORE_ACTIVITIES.length}`} sub="activities completed" />
-          <Numeral testid="num-advanced" label="Advanced" value={`${adv.drills} / ${ADVANCED_ACTIVITIES.length}`} sub={`drills · ${adv.tiers} of ${ADVANCED_ACTIVITIES.length * 3} tiers`} />
+          <Numeral testid="num-titles" label="Championships" value={String(t.titles)} sub={t.entered ? `from ${t.entered} Open${t.entered === 1 ? '' : 's'}` : 'No Opens yet'} />
+          <Numeral testid="num-achievements" label="Achievements" value={`${earned} / ${ACHIEVEMENTS.length}`} sub="earned" />
         </dl>
-        <section className="ov-advanced" aria-label="Advanced training" data-testid="advanced-tiers">
-          <GroupLabel>Advanced training · highest tier passed</GroupLabel>
+        <section className="ov-advanced" aria-label="Advanced training" data-testid="advanced-progress">
+          <GroupLabel>Advanced training</GroupLabel>
           <dl className="stat-rows">
-            {ADVANCED_ACTIVITIES.map((a) => {
-              const t = highestTierPassed(p, a.id);
-              return <Row key={a.id} label={a.title} value={t ? TIER_NAME[t] : 'Not started'} muted={!t} />;
-            })}
+            <Row label="Drills completed" value={`${adv.drills} / ${ADVANCED_ACTIVITIES.length}`} />
+            <Row label="Tiers passed" value={`${adv.tiers} / ${ADVANCED_ACTIVITIES.length * 3}`} />
           </dl>
           <p className="caption">Separate from belts and the core nine. Passing Steady completes a drill.</p>
         </section>
@@ -286,11 +286,11 @@ function Belts() {
 }
 
 /* ── Statistics ────────────────────────────────────────────────────── */
-function Row({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
+function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="stat-row">
       <dt>{label}</dt>
-      <dd className={muted ? 'none' : undefined}>{value}</dd>
+      <dd>{value}</dd>
     </div>
   );
 }
