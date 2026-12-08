@@ -42,6 +42,13 @@ export type ReplayEvent =
   | { t: number; k: 'ko'; who: 0 | 1 }
   | { t: number; k: 'down'; who: 0 | 1 };
 
+/** Training feedback codes that make a highlight, and their labels. */
+const TRAINING_LABEL = new Map([
+  ['rep', 'Training combination'],
+  ['counter', 'Counterattack'],
+  ['sharp', 'Clean opening'],
+]);
+
 export interface ReplayClip {
   /** First tick of the clip (recorder ticks; diagnostics and tests). */
   start: number;
@@ -73,6 +80,8 @@ export interface ReplayMeta {
   arena?: ArenaId;
   /** Where the replay returns to (set by the UI). */
   origin?: unknown;
+  /** Training activity key, e.g. 'react-defend/2' (Phase 15). Optional; used only for the replay title. */
+  activity?: string;
 }
 
 export interface ReplaySet {
@@ -166,16 +175,21 @@ export class ReplayRecorder {
     }
   }
 
-  /** Training feedback at the current tick ('rep' = a completed drill). */
+  /**
+   * Training feedback at the current tick: a completed drill repetition
+   * ('rep'), and the advanced outcomes 'counter' and 'sharp', score as
+   * training highlights (+22 on the moment's hit).
+   */
   training(code: string) {
-    if (code !== 'rep' || this.disposed || this.sealed || this.completed) return;
+    const label = TRAINING_LABEL.get(code);
+    if (!label || this.disposed || this.sealed || this.completed) return;
     const t = this.count - 1;
     const c = this.latestCandidate(t, 60);
     if (c) {
       c.score += 22;
       c.kind = 'train';
-      c.label = 'Training combination';
-    } else this.open({ tick: t, score: 30, kind: 'train', label: 'Training combination', by: null });
+      c.label = label;
+    } else this.open({ tick: t, score: 30, kind: 'train', label, by: null });
   }
 
   // ── Core ─────────────────────────────────────────────────────────────
