@@ -2,7 +2,7 @@
 
 - [Phase 16A — grounded foundations](#phase-16a--grounded-foundations): axe, lead-leg axe, hook, push, twisting.
 - [Phase 16B — rotation and aerial](#phase-16b--rotation-and-aerial): spinning hook, tornado, jumping back.
-- Phase 16C (deception, footwork, combinations) has not started.
+- [Phase 16C — deception, footwork and combinations](#phase-16c--deception-footwork-and-combinations): question-mark, switch roundhouse, skipping cut, double roundhouse; the six-fighter balance sweep.
 
 # Phase 16A — grounded foundations
 
@@ -236,9 +236,184 @@ The Rotation set on the compact wheel:
 
 ## Known limitations (16B)
 
-- **Balance:** numbers are provisional; the six-fighter balance sweep is still to do.
+- **Balance:** numbers are provisional. (The six-fighter sweep has since been run: see 16C.)
 - **Hit mid-air:** when a fighter is hit in the air, the simulation puts them on the mat at once (hurt volumes back on the ground), while the renderer shows a short fall of about 0.25 s.
 - **Evasion:** the jumping back kick's evasion is modest. The trunk volume is generous (0.2 m radius plus the strike radius), so most body kicks still connect during the jump; only low strikes pass under.
 - **Tornado stance:** the tornado returns to the stance it started from (an arcade simplification; some schools land switched).
+- **Fighter size:** strike geometry is shared across fighter sizes, as for every technique.
+- **Real phones:** observations are pending production testing.
+
+# Phase 16C — deception, footwork and combinations
+
+The last four techniques: **Question-mark kick**, **Switch roundhouse**, **Skipping cut kick** and **Double roundhouse**. A fourth technique set, **Combination**, carries them. Core, Precision and Rotation are unchanged. The original eight still match the `main` recording exactly, and online play, replays and progression need no format change. This phase also runs the six-fighter balance sweep deferred from 16A and 16B.
+
+## Release note (16C)
+
+> **New kicks that deceive, switch and chain: question-mark, switch roundhouse, skipping cut kick and double roundhouse.** Choose **Settings → Controls → Technique set → Combination**: question-mark on the front-kick button, switch roundhouse on side, double roundhouse on back and the skipping cut kick on lead side. Press Double once for a roundhouse, then again as it lands for the second kick. Roundhouse and the lead front and lead roundhouse stay where they are. They work on touch, keyboard and gamepad, for guests too.
+
+## The techniques (16C)
+
+The numbers are provisional, as in 16A and 16B.
+
+| Technique | Korean | Target | Startup / active / recovery | Stamina | Damage | How it works |
+|---|---|---|---|---|---|---|
+| Question-mark kick | Mureumpyo chagi | head | 17 / 4 / 19 | 14 | 12 | Chambers as a front kick, then the hip turns over and the foot arcs into a high roundhouse |
+| Switch roundhouse | Bal bakkwo dollyeo chagi | body / head | 14 / 4 / 19 | 13 | 12 | A scissor switch of the feet on tick 5 (the stance flips), plant, then a roundhouse with the new rear leg |
+| Skipping cut kick | Kkangchung yeop chagi | body / head | 14 / 4 / 18 | 12 | 9 | A skip that closes 0.55 m in the air, a landing on the rear foot, then a lead-leg cut kick |
+| Double roundhouse | Dubal dollyeo chagi | body / head | first kick: a roundhouse; second: 9 / 4 / 20 | roundhouse + 10 | roundhouse + 10 | A hop-switch from the first kick's retraction, then a roundhouse with the other leg |
+
+- **Not turning kicks:** none of the four turns the back (`turnDegrees` 0), so Competitive gives 2 to the trunk and 3 to the head. A double roundhouse scores two ordinary events, for example 2 then 3.
+- **Korean names:** *Dubal dollyeo chagi* (double roundhouse) is the common name. The other three are descriptive names (question-mark kick, foot-switch roundhouse, skipping side/cut kick). Schools name these differently, and English names are what coaches usually use.
+
+## Architecture (16C)
+
+- **Ids:** `questionMark`, `switchRound`, `skipCut` and `doubleRound` are appended at indices 16–19. The 5-bit codec has room up to 31.
+- **Three new optional `MoveDef` fields.** All are pure data, so the simulation, rollback, replays and rendering derive the same thing from the move and the attack tick:
+  - **`tell: { as, revealBefore }`:** what the technique looks like to an opponent until `revealBefore` ticks before the active window. `Fighter.telegraph` exposes it. The question mark tells `front`; the switch roundhouse tells nothing (`null`) while the feet switch.
+  - **`switchAt`:** the stance flips on that attack tick, inside `Fighter.step`. The stance is already part of the snapshot and of every replay row.
+  - **`followUp: { after, accept, latest }`:** the double roundhouse's second kick. See "Double roundhouse sequence" below.
+- **Animation frame for stance switches:** a switching technique is authored in its final stance. `attackFrameSouthpaw(stance, move, stateTick)` mirrors by the pre-switch stance until `switchAt` and by the final stance after, so the pose doesn't jump when the stance flips. The animator and the pose lab both use it.
+- **Skips and hops:** these reuse the 16B `aerial` model with `land ≤ 0`, a low hop that lands before the strike:
+  - skipping cut kick: lift 0.06 m;
+  - double roundhouse scissor: lift 0.1 m.
+  - Travel happens only while airborne, and the strike is delivered from a planted foot.
+  - `reachOf` adds the skip's travel, so the AI knows the skip reaches further.
+- **Double roundhouse sequence** (one hit per attack is preserved):
+  - **First press:** pressing Double outside the sequence throws an ordinary rear roundhouse, the same move, data and scoring.
+  - **Window:** a second press reaching the fighter between 6 ticks before the end of the roundhouse's active window and 8 ticks after it throws the second kick. The kick starts no earlier than the tick after the first kick's last active tick.
+  - **It is a new attack:** a new serial, its own stamina cost, its own contact test and its own hit, block or whiff event. Each attack still hits at most once.
+  - **Early presses:** a press before the window is discarded and locks the chain for that roundhouse. Mashing gives one roundhouse, never an accidental second hit.
+  - **Hitstop:** the natural moment for the second press is as the first kick lands, which is exactly when hitstop freezes the world. A follow-up press made during hitstop is now kept for after it (`Fighter.holdFollowUp`). All other presses are still dropped during hitstop, as before.
+  - **Pressure:** the second kick is thrown after a hit, a block or a whiff of the first, and can be guarded.
+- **Reaction side:** all three roundhouse-family techniques arrive from the attacker's right, as the roundhouse does. The skipping cut kick reacts as a side kick.
+- **Combination set:** front→question-mark, round→round, side→switch roundhouse, back→double roundhouse, lead front→lead front, lead round→lead round, lead side→skipping cut kick.
+  - Labels: Q·Mark, Switch, Double and Skip, with Korean second lines on the wheel.
+  - The coach names the slot and adds "then again as the first kick lands" for the double.
+  - When Combination is active, the practice tips cover the four techniques.
+  - Replays label a double that scores as "Double roundhouse" (· Head kick).
+- **AI:**
+  - **Feints:** the AI sees `telegraph`, not the real move, so it reads a question mark as a front kick until the reveal, and a switch as nothing.
+  - **Pool:** the question mark, switch roundhouse and skipping cut kick join the opt-in tactical pool (`aiWeight` 0.5, 0.5 and 0.15; none at White belt).
+  - **Skips:** a skip from range is treated as a committed, readable entry (its expected hit chance × 0.2) and gets no lead-leg bonus.
+  - **Doubles:** the second kick is never chosen on its own. After any rear roundhouse, including a combo follow-up, the AI plans the second press for the first kick's last active tick + 1 with probability combo × expanded × 0.6 (about 0.29 at Black belt).
+
+### Why the question mark deceives (mechanically, not only visually)
+
+The question mark is slow (head startup 17, like the slow turning kicks). A defender who saw a slow kick coming would stop-kick it. Because the AI defender reads the telegraph, it sees a front kick (startup 10) until 6 ticks before the active window. That leaves no time for a stop-kick to land first, so it guards the front kick instead.
+
+A test uses a defender that always reads and always stop-kicks when it can land first:
+- it stop-kicks an honest jumping back kick and spinning hook (`{ stops: 1, countered: true }`);
+- it does not stop-kick the question mark (`{ stops: 0, countered: false }`).
+
+A perfect reader still blocks the question mark at the high guard. The feint wins time and the stop-kick exchange, not a guaranteed hit.
+
+### Counterplay
+
+- **Question mark:** guard high, or stop-kick it with a fast kick during the feint (a lead roundhouse thrown 8 ticks in lands first; tested). It whiffs if the defender steps out.
+- **Switch roundhouse:** the switch costs 4 ticks over the roundhouse, and the stance flip is visible. A fast lead kick during the scissor beats it.
+- **Skipping cut kick:** a dash back during the skip makes it whiff (tested). A blocked skip is pushed away (pushback 3.2 × 0.6) rather than punished. That suits a distance-control kick, but it also makes the skip cheap to spam (see the sweep).
+- **Double roundhouse:** guard both kicks (tested), or step back from the first kick so the second whiffs. Two attacks' stamina and a 20-tick recovery leave the attacker tired and exposed.
+
+## Six-fighter balance sweep
+
+`tests/balance-sweep.test.ts` runs seeded AI-vs-AI matches with no rendering:
+- every pairing of the six fighters, both corners, 20 seeds: 600 matches per configuration;
+- Red belt and Black belt, Arcade and Competitive.
+
+It is skipped by default. To run it:
+
+```
+SWEEP=1 SWEEP_SEEDS=20 SWEEP_OUT=sweep.md npx vitest run tests/balance-sweep.test.ts
+```
+
+The same script was run on `main` (before 16C) as the baseline. Usage is each technique's share of all AI attacks; points or damage are averaged per attack thrown.
+
+| Configuration | Mean round (main → 16C) | Time-outs | Low stamina (< 15) | Fighter win rates, 16C (main) | 16C share of attacks |
+|---|---|---|---|---|---|
+| Red belt · Arcade | 17.6 → 17.9 s | 0 → 0% (all KO) | 54% → 55% | 43–64% (44–59%) | 3.4% |
+| Red belt · Competitive | 46.2 → 45.6 s | 2.5 → 2.1% | 47% → 47% | 44–56% (44–57%) | 2.3% |
+| Black belt · Arcade | 27.3 → 28.0 s | 0.1 → 0% | 57% → 58% | 44–62% (45–56%) | 6.4% |
+| Black belt · Competitive | 49.5 → 49.8 s | 6.3 → 7.3% | 52% → 53% | 44–54% (45–55%) | 6.3% |
+
+| Technique (Black belt · Competitive) | Share | Hit | Blocked | Whiffed | Points / attack |
+|---|---|---|---|---|---|
+| Skipping cut kick | 3.8% | 38% | 39% | 9% | 0.60 |
+| Double roundhouse (second kick) | 1.3% | 49% | 23% | 25% | 1.02 |
+| Switch roundhouse | 0.9% | 16% | 5% | 65% | 0.34 |
+| Question-mark kick | 0.3% | 8% | 2% | 73% | 0.22 |
+| *for comparison:* roundhouse | 7.2% | 23% | 11% | 64% | 0.41 |
+| *for comparison:* back kick | 27.4% | 22% | 22% | 18% | 0.80 |
+
+**Findings and tuning:**
+- **Skipping cut kick:** the first run had Black belt AI throwing it for about 15% of its attacks, from outside everything else's reach. Black belt Competitive rounds then ran to time 14% of the time (6% on `main`) and lasted 57 s on average.
+  - The kick itself scored poorly (0.58 points per attack, mostly blocked), so the problem was AI selection, not strength.
+  - Lowering its `aiWeight` alone barely helped (13% → 11%), because it was often the only option at that distance.
+  - Treating the skip as a readable entry (hit chance × 0.2) and lowering `aiWeight` to 0.15 brought it to 3.4–3.8%, and round length and time-outs back near `main`.
+  - With the skip disabled entirely, the figures match `main` (47.4 s, 6.6% time-outs), which confirms the cause.
+- **Double roundhouse:** the second kick lands often when the first did (80–88% at Red belt), as a combination should. Each double costs two attacks' stamina: the second kick is thrown tired 15–28% of the time. At Black belt, a quarter are blocked and a quarter whiff.
+- **Question mark and switch roundhouse:** the AI uses them rarely. At Black belt they mostly whiff (65–73%), as the roundhouse (64%) and front kick (59%) do. Black belts keep a distance where slow rear-leg kicks miss when the opponent steps back, and the extra startup makes this worse.
+  - At Red belt they hit 29–41% of the time.
+  - The AI uses their deception defensively (it reads tells) more than it exploits it.
+  - Their value is mainly for human players. No retune; noted below.
+- **Fighters:** no fighter is consistently strong. Each one's win rate varies by configuration, as on `main` (with 200 matches per fighter, ±7 points is within the noise), and the spread is similar to the baseline.
+- **Pre-existing, not changed here:**
+  - the AI's back-kick share (23–33%);
+  - fighters below 15 stamina for about half of all fighting time.
+  - Both are the same on `main`.
+
+## Verification (16C)
+
+- `npm run typecheck`: clean. `npm test`: 23 files, 377 passed (2 skipped: the gated sweep and one existing skip).
+- `tests/phase16c-combination.test.ts` (33 tests) covers:
+  - **ids and data:** append-only order; the golden recording of the original eight; the 5-bit codec; none is a turning kick; the strike point at impact for each height;
+  - **question mark:** the telegraph and reveal tick; the arc through its anchors; hit, block and whiff; the stop-kick comparison; the lead-roundhouse counter;
+  - **switch roundhouse:** the stance flips on tick 5; the telegraph is null; 2 and 3 points; the reaction side; the frame stays constant across the flip;
+  - **skipping cut kick:** travel only in the air and under 5.4 m/s; it reaches a gap of 1.75 m where the lead side kick doesn't; a dash back makes it whiff;
+  - **double roundhouse:**
+    - a lone press throws one roundhouse;
+    - a timed press throws two attacks, two hits and two serials;
+    - the window's earliest tick, with each kick paying its own stamina;
+    - a press during hitstop is kept (and other presses still drop);
+    - mashing gives one kick, and a late press gives a fresh roundhouse;
+    - it is thrown on block and whiff;
+    - it only follows a roundhouse;
+    - Competitive 2 + 3 and the replay label;
+    - the hop's lift, travel and plant;
+  - **AI:** it perceives feints; it never picks the second kick on its own; it throws doubles only from its roundhouse; the new share stays under 30%; none at White belt;
+  - **replay and rollback:** rows reproduce stance, tick, attack and lift; a mid-double snapshot and restore are exact; two rollback peers trading the new techniques and timed doubles over a lossy link end identical, with no desyncs;
+  - **Combination set:** the mapping, Core, Precision and Rotation unchanged, keyboard, gamepad and touch slots, and the coach hints.
+- `npm run build` and the `server/` typecheck pass.
+- `node scripts/dev/technique-set-check.mjs <url>`: 17/17 on the dev server. New checks:
+  - the Kick button shows Double;
+  - one tap throws a roundhouse, and a second tap as it lands throws the second kick;
+  - the wheel lists the Combination techniques;
+  - the classic Side button throws the switch roundhouse, which switches stance.
+
+Pose lab (side and three-quarter). The columns show each technique's own phases: feint and reveal, switch and plant, or takeoff, in the air and landing.
+
+![Pose lab 16C, side](phase16/pose-lab-16c-side.jpg)
+![Pose lab 16C, three-quarter](phase16/pose-lab-16c-quarter.jpg)
+
+The Combination set on the compact wheel:
+
+![Combination wheel](phase16/combination-wheel.jpg)
+
+## Deviations (16C)
+
+- **Double roundhouse id:** the second kick has its own `AttackKind` (`doubleRound`, "Double roundhouse (second kick)"). The discovery document suggested "a sequence, not a new AttackKind".
+  - It is still a deterministic sequence of two ordinary attacks.
+  - The id gives the second kick its own data (startup from the retraction, the hop, `switchAt`) and lets the input slot, codec, replays and mastery name it.
+  - Out of sequence, the same press throws the plain roundhouse.
+- **Hitstop and follow-up presses:** follow-up presses now survive hitstop (above). This is the only change to input timing, and it only applies to the new follow-up kind.
+- **Korean names:** three are descriptive coinages (see the technique table).
+
+## Known limitations (16C)
+
+- **Balance:** numbers remain provisional. The sweep measures AI-vs-AI play, not human play.
+- **AI use of the feints:** the AI rarely benefits from the question mark and switch roundhouse at Black belt, where they mostly whiff (see the sweep).
+- **AI learning:** the AI's `learn()` records the telegraphed technique (front) for a question mark, so habit-reading treats it as a front kick.
+- **Advanced drills:** a double's second kick counts as an attempt of its own, so a drill can see it as an early attempt.
+- **Skips on block:** a blocked skipping cut kick is pushed off rather than punished. Human players may find it cheap at range.
+- **Switch roundhouse stance:** the switch roundhouse and the double's second kick end in the switched stance. Players switch back with the stance switch.
 - **Fighter size:** strike geometry is shared across fighter sizes, as for every technique.
 - **Real phones:** observations are pending production testing.
