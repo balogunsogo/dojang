@@ -9,12 +9,12 @@ export type HitZone = 'body' | 'head';
  * hurt volumes. Returns the zone hit, preferring the head when both overlap
  * (the strike is tested at the height it was aimed).
  */
-export function testStrike(a: V3, b: V3, r: number, defX: number, defZ: number): HitZone | null {
-  const head: V3 = [defX, HURT.headHeight, defZ];
+export function testStrike(a: V3, b: V3, r: number, defX: number, defZ: number, defY = 0): HitZone | null {
+  const head: V3 = [defX, HURT.headHeight + defY, defZ];
   const hr = r + HURT.headRadius;
   if (distPointSegmentSq(head, a, b) <= hr * hr) return 'head';
-  const b0: V3 = [defX, HURT.bodyBottom, defZ];
-  const b1: V3 = [defX, HURT.bodyTop, defZ];
+  const b0: V3 = [defX, HURT.bodyBottom + defY, defZ];
+  const b1: V3 = [defX, HURT.bodyTop + defY, defZ];
   const br = r + HURT.bodyRadius;
   if (distSegmentSegmentSq(a, b, b0, b1) <= br * br) return 'body';
   return null;
@@ -34,9 +34,9 @@ export function inGuardArc(defYaw: number, defX: number, defZ: number, attX: num
 export const LEGS = { bottom: 0.15, top: 0.92, radius: 0.17 } as const;
 
 /** Does a swept strike touch the defender's legs (below the waist)? */
-export function testLegs(a: V3, b: V3, r: number, defX: number, defZ: number): boolean {
-  const l0: V3 = [defX, LEGS.bottom, defZ];
-  const l1: V3 = [defX, LEGS.top, defZ];
+export function testLegs(a: V3, b: V3, r: number, defX: number, defZ: number, defY = 0): boolean {
+  const l0: V3 = [defX, LEGS.bottom + defY, defZ];
+  const l1: V3 = [defX, LEGS.top + defY, defZ];
   const rr = r + LEGS.radius;
   return distSegmentSegmentSq(a, b, l0, l1) <= rr * rr;
 }

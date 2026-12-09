@@ -59,10 +59,21 @@ export interface MoveDef {
    * techniques start below 1 and are never used for stop-kicks or punishes.
    */
   aiWeight?: number;
+  /**
+   * Phase 16B: a short jump, as ticks relative to the start of the active
+   * window (takeoff before it, landing after it) and the apex height (m).
+   * The height is a fixed parabola of the attack tick (see aerialLift), so it
+   * is identical in the simulation, rollback, replays and the renderer; the
+   * strike point and the fighter's own hurt volumes rise with it.
+   */
+  aerial?: { takeoff: number; land: number; lift: number };
 }
 
 export type StrikePathKind = 'linear' | 'descending' | 'lateral' | 'angled';
 export type Family = 'punch' | 'front' | 'roundhouse' | 'side' | 'back' | 'axe' | 'hook' | 'push' | 'twist';
+
+/** Closest a curved-path technique's impact is pulled in by the distance latch (m). */
+export const PATH_MIN_REACH = 0.5;
 
 export const HEAD_DAMAGE_MULT = 1.35;
 /** Extra startup ticks for head-height variants (higher chamber). */
@@ -390,6 +401,88 @@ export const MOVES: Record<AttackKind, MoveDef> = {
     family: 'twist',
     aiWeight: 0.5,
   },
+  // ---- Phase 16B: rotation and aerial techniques ------------------------
+  // All three spin clockwise from above (the back-kick direction: the rear
+  // shoulder turns away and the back is shown to the opponent), so all three
+  // are turning techniques by delivery (turnDegrees >= 180).
+  spinHook: {
+    id: 'spinHook',
+    name: 'Spinning hook kick',
+    korean: 'Dwi huryeo chagi',
+    limb: 'rearFoot',
+    startup: 17,
+    active: 4,
+    recovery: 24,
+    stamina: 18,
+    damage: 15,
+    heights: ['head'],
+    chamber: [0.52, 1.54, 0.7],
+    impact: { body: [-0.42, 1.54, 0.8], head: [-0.42, 1.54, 0.8] },
+    radius: 0.12,
+    hitstun: 26,
+    blockstun: 14,
+    pushback: 2.4,
+    advance: 0.1,
+    turning: true,
+    turnDegrees: 270,
+    cancelAfter: 99,
+    // The straight leg is carried round by the spin: the heel sweeps across the
+    // front of the head from the attacker's left to right.
+    path: { kind: 'lateral', anchors: { head: [[0.52, 1.54, 0.7], [0.06, 1.58, 0.98], [-0.42, 1.54, 0.8]] } },
+    family: 'hook',
+    aiWeight: 0.35,
+  },
+  tornado: {
+    id: 'tornado',
+    name: 'Tornado kick',
+    korean: 'Dolgae chagi',
+    limb: 'rearFoot',
+    startup: 19,
+    active: 4,
+    recovery: 26,
+    stamina: 20,
+    damage: 16,
+    heights: ['body', 'head'],
+    // Local to the airborne root: world height = local + lift (≈0.31 m at contact).
+    chamber: [-0.42, 0.72, 0.36],
+    impact: { body: [0.02, 0.82, 1.0], head: [0.02, 1.2, 0.88] },
+    radius: 0.12,
+    hitstun: 28,
+    blockstun: 14,
+    pushback: 3.4,
+    advance: 0.4,
+    turning: true,
+    turnDegrees: 360,
+    cancelAfter: 99,
+    family: 'roundhouse',
+    aiWeight: 0.2,
+    aerial: { takeoff: 8, land: 9, lift: 0.32 },
+  },
+  jumpBack: {
+    id: 'jumpBack',
+    name: 'Jumping back kick',
+    korean: 'Twieo dwi chagi',
+    limb: 'rearFoot',
+    startup: 18,
+    active: 5,
+    recovery: 26,
+    stamina: 20,
+    damage: 18,
+    heights: ['body'],
+    chamber: [0.0, 0.6, 0.28],
+    impact: { body: [0.0, 0.8, 1.1], head: [0.0, 0.8, 1.1] },
+    radius: 0.13,
+    hitstun: 30,
+    blockstun: 14,
+    pushback: 4.4,
+    advance: 0.12,
+    turning: true,
+    turnDegrees: 180,
+    cancelAfter: 99,
+    family: 'back',
+    aiWeight: 0.2,
+    aerial: { takeoff: 7, land: 8, lift: 0.3 },
+  },
 };
 
 export function moveTotal(m: MoveDef, height: TargetHeight): number {
@@ -408,4 +501,20 @@ export function staminaCost(m: MoveDef, height: TargetHeight): number {
  */
 export function resolveHeight(m: MoveDef, h: TargetHeight): TargetHeight {
   return m.heights.includes(h) ? h : m.heights[0];
+}
+
+/**
+ * Height (m) of the fighter's root above the mat `tick` ticks into an attack
+ * whose active window starts at `startup`: 0 on the ground, a parabola
+ * between takeoff and landing. Pure function of the attack, so it never
+ * drifts between peers, replays or render rates.
+ */
+export function aerialLift(m: MoveDef, startup: number, tick: number): number {
+  const air = m.aerial;
+  if (!air) return 0;
+  const t0 = startup - air.takeoff;
+  const t1 = startup + air.land;
+  if (tick <= t0 || tick >= t1) return 0;
+  const u = (tick - t0) / (t1 - t0);
+  return 4 * air.lift * u * (1 - u);
 }

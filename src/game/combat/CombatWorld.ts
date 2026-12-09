@@ -236,8 +236,10 @@ export class CombatWorld {
     const p0 = att.strikePoint(i / n);
     const p1 = att.strikePoint((i + 1) / n);
     if (def.state === 'ko' || def.state === 'down') return null;
-    const zone = testStrike(p0, p1, atk.move.radius, def.x, def.z);
-    if (!zone && this.rules.hooks && testLegs(p0, p1, atk.move.radius, def.x, def.z)) {
+    // An airborne defender's hurt volumes rise with it (jumping techniques).
+    const dy = def.lift;
+    const zone = testStrike(p0, p1, atk.move.radius, def.x, def.z, dy);
+    if (!zone && this.rules.hooks && testLegs(p0, p1, atk.move.radius, def.x, def.z, dy)) {
       // Contact below the trunk protector: a prohibited target (Competitive).
       atk.hasHit = true;
       return () => this.rules.hooks!.onIllegalContact(this, att, 'below-waist');
@@ -257,8 +259,9 @@ export class CombatWorld {
     // Side the technique arrives from, as seen by the defender (presentation only):
     // an orthodox rear-leg roundhouse sweeps in from the attacker's right,
     // which is the defender's left.
-    // Hook and twisting kicks sweep in from the attacker's left, as a lead roundhouse does.
-    const side = move.id === 'round' ? att.mirror : move.id === 'leadRound' || move.id === 'hook' || move.id === 'twist' ? -att.mirror : 0;
+    // Hook, twisting, spinning hook and tornado kicks sweep in from the attacker's left, as a lead roundhouse does.
+    const fromLeft = move.id === 'leadRound' || move.id === 'hook' || move.id === 'twist' || move.id === 'spinHook' || move.id === 'tornado';
+    const side = move.id === 'round' ? att.mirror : fromLeft ? -att.mirror : 0;
     const react = (heavy: boolean) => ({ zone, heavy, fromYaw: att.yaw, kind: move.id, side });
     const blocking = def.isGuarding && inGuardArc(def.yaw, def.x, def.z, att.x, att.z);
     if (blocking) {
