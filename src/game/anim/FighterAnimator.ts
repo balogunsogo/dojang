@@ -6,6 +6,7 @@ import { FootPlanner, type FootTarget } from './FootPlanner';
 import {
   ANKLE_H,
   type AttackOutcome,
+  attackFrameSouthpaw,
   attackKeys,
   blockPose,
   GUARD,
@@ -388,8 +389,7 @@ export class FighterAnimator {
         const keys = attackKeys(atk, outcome, f.attackSerial * 31 + f.id);
         const keyed = sampleKeys(keys, t);
         // Stance-switching techniques are authored in the stance they finish in.
-        const sw = atk.move.switchAt;
-        const south = sw !== undefined && f.stateTick < sw ? f.stance === 'orthodox' : mirror;
+        const south = attackFrameSouthpaw(f.stance, atk.move, f.stateTick);
         return { kind: 'pose', key: `attack-${f.attackSerial}`, pose: south ? mirrorPose(keyed) : keyed, planted: false };
       }
       case 'hitstun': {

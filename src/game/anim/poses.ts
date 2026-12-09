@@ -1,4 +1,5 @@
 import type { AttackState } from '../combat/Fighter';
+import type { MoveDef } from '../combat/moves';
 import type { V3 } from '../math';
 import { clamp, lerp, smoothstep } from '../math';
 
@@ -172,6 +173,17 @@ function ankleFor(impact: V3, back: number, drop = 0): V3 {
 }
 
 export type AttackOutcome = 'pending' | 'hit' | 'blocked' | 'whiff';
+
+/**
+ * Should a technique's keys be mirrored (southpaw frame) at this tick?
+ * Stance-switching techniques (MoveDef.switchAt) are authored in the stance
+ * they finish in, so before the switch the frame is the opposite of the
+ * fighter's current stance. The frame never changes mid-technique.
+ */
+export function attackFrameSouthpaw(stance: 'orthodox' | 'southpaw', move: MoveDef, stateTick: number): boolean {
+  const sw = move.switchAt;
+  return sw !== undefined && stateTick < sw ? stance === 'orthodox' : stance === 'southpaw';
+}
 
 /** Deterministic small jitter so repeated techniques never look identical. */
 function jitter(seed: number) {
@@ -963,7 +975,7 @@ export function attackKeys(atk: AttackState, outcome: AttackOutcome = 'pending',
       });
       // Over the top (the path's first anchor), then down across the head.
       const top = pose(turn, { yaw: 52, roll: -28, rLeg: { p: v(-0.2, 1.72, 0.5 + sh), pole: v(0.5, 0.8, 0.3), point: 0.95 } });
-      const over = pose(top, { yaw: 66, rLeg: { p: v(-0.16, 1.63, 0.74 + sh) } });
+      const over = pose(top, { yaw: 62, rLeg: { p: v(-0.18, 1.7, 0.62 + sh) } });
       const extend = pose(top, {
         hips: v(0.04, 0.92, 0.1),
         yaw: 78,
