@@ -26,8 +26,14 @@ export async function runPoseLab(root: HTMLElement) {
     { kind: 'leadFront', height: 'body' },
     { kind: 'leadRound', height: 'body' },
     { kind: 'leadSide', height: 'body' },
+    { kind: 'axe', height: 'head' },
+    { kind: 'leadAxe', height: 'head' },
+    { kind: 'hook', height: 'head' },
+    { kind: 'push', height: 'body' },
+    { kind: 'twist', height: 'body' },
+    { kind: 'twist', height: 'head' },
   ].filter((r) => !only || only.split(',').includes(`${r.kind}${r.height === 'head' ? '-head' : ''}`)) as { kind: AttackKind; height: TargetHeight }[];
-  const cols = ['stance', 's0.5', 'chamber', 'impact', 'r0.4', 'r0.8'];
+  const cols = ['stance', 's0.5', 'chamber', 'a0', 'impact', 'r0.4', 'r0.8'];
   const cellW = Math.floor(W / cols.length);
   const cellH = 300;
   const H = cellH * (rows.length + 1);
@@ -79,7 +85,7 @@ export async function runPoseLab(root: HTMLElement) {
   const fakeAttack = (kind: AttackKind, height: TargetHeight): AttackState => {
     const move = MOVES[kind];
     const imp = [...move.impact[height]] as [number, number, number];
-    imp[2] = Math.min(imp[2], Math.max(move.chamber[2] + 0.18, dist - (height === 'head' ? 0.08 : 0.14)));
+    imp[2] = Math.min(imp[2], Math.max(move.path ? 0.5 : move.chamber[2] + 0.18, dist - (height === 'head' ? 0.08 : 0.14)));
     return { move, height, startup: startupOf(move, height), total: moveTotal(move, height), hasHit: false, blocked: false, impact: imp, tired: false };
   };
 
@@ -105,7 +111,7 @@ export async function runPoseLab(root: HTMLElement) {
     const S = atk.startup;
     const A = atk.move.active;
     const R = atk.total - S - A;
-    const times = [0, S * 0.5, S * 0.85, S + A * 0.7, S + A + R * 0.4, S + A + R * 0.8];
+    const times = [0, S * 0.5, S * 0.85, S, S + A * 0.7, S + A + R * 0.4, S + A + R * 0.8];
     const keys = attackKeys(atk);
     times.forEach((t, c) => {
       const p = sampleKeys(keys, t);
