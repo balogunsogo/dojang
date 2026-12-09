@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Fighter } from '../combat/Fighter';
+import { aerialLift } from '../combat/moves';
 import { clamp, DEG, lerp, smoothstep } from '../math';
 import { FootPlanner, type FootTarget } from './FootPlanner';
 import {
@@ -141,6 +142,11 @@ export class FighterAnimator {
 
   /** Debug: force a pose (pose lab). */
   overridePose: Pose | null = null;
+  /** Root height used with overridePose (pose lab). */
+  overrideLift = 0;
+  /** Rendered root height (m) and its fall speed: follows the attack's lift exactly, and falls under gravity if a jump is cut short (hit in the air). */
+  private airY = 0;
+  private airVy = 0;
 
   /** `floorProbe: false` skips the KO floor-contact setup (menu fighters never fall). */
   constructor(group: THREE.Group, model: THREE.Object3D, clips: THREE.AnimationClip[], seed = 1, opts: { floorProbe?: boolean } = {}) {
@@ -196,6 +202,21 @@ export class FighterAnimator {
     if (opts.floorProbe !== false) this.buildFloorProbe();
   }
 
+  /** Aerial techniques: the same parabola the simulation uses, sampled between ticks. */
+  private rootLift(f: Fighter, alpha: number, dt: number): number {
+    if (this.overridePose) return this.overrideLift;
+    const a = f.state === 'attack' ? f.attack : null;
+    const target = a ? aerialLift(a.move, a.startup, f.stateTick + alpha) : 0;
+    if (target >= this.airY - 1e-4) {
+      this.airY = target;
+      this.airVy = 0;
+    } else {
+      this.airVy += 9.8 * dt;
+      this.airY = Math.max(target, this.airY - this.airVy * dt);
+    }
+    return this.airY;
+  }
+
   /**
    * Update the skeleton for this render frame.
    * @param f simulation fighter
@@ -204,7 +225,7 @@ export class FighterAnimator {
    * @param dt render seconds since the last update (0 freezes secondary motion)
    */
   update(f: Fighter, alpha: number, x: number, z: number, yaw: number, dt = TICK) {
-    this.group.position.set(x, 0, z);
+    this.group.position.set(x, this.rootLift(f, alpha, dt), z);
     this.group.rotation.set(0, yaw + this.fallYaw, 0);
     this.group.updateMatrixWorld(true);
     this.time += dt;
