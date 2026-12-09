@@ -108,6 +108,9 @@ const KICK_NAME: Record<AttackKind, string> = {
   hook: 'Hook kick',
   push: 'Push kick',
   twist: 'Twisting kick',
+  spinHook: 'Spinning hook kick',
+  tornado: 'Tornado kick',
+  jumpBack: 'Jumping back kick',
 };
 
 /**
