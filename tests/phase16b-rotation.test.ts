@@ -4,6 +4,7 @@ import { testStrike } from '../src/game/combat/hit';
 import type { FighterStats } from '../src/game/combat/Fighter';
 import { aerialLift, MOVES, startupOf } from '../src/game/combat/moves';
 import { attackKeys, sampleKeys, STANCE } from '../src/game/anim/poses';
+import { AIR_GRAVITY, RootLift } from '../src/game/anim/FighterAnimator';
 import { ATTACK_KINDS, type AttackKind, emptyIntent, type FighterIntent, type TargetHeight } from '../src/game/input/actions';
 import { InputManager } from '../src/game/input/InputManager';
 import { slotKind, slotOf, TECHNIQUE_SETS } from '../src/game/input/techniqueSets';
@@ -221,6 +222,132 @@ describe('Phase 16B: aerial model', () => {
     // Steering resumes on landing.
     for (let t = 0; t < 10; t++) w.step([idle(), idle()]);
     expect(Math.abs(f.yaw - yaw)).toBeGreaterThan(0.05);
+  });
+});
+
+describe('Phase 16B: rendered root height follows the simulation', () => {
+  const R = 1 / 120; // a 120 Hz display: two render frames per tick
+  /** Drive a fighter through an aerial attack, sampling the rendered root at alpha 0 and 0.5. */
+  function render(k: AttackKind) {
+    const w = makeWorld(3);
+    const f = w.fighters[0];
+    const m = MOVES[k];
+    const S = startupOf(m, 'body');
+    const root = new RootLift();
+    const rows: { tick: number; alpha: number; y: number; want: number; sim: number }[] = [];
+    w.step([atk(k), idle()]);
+    while (f.state === 'attack') {
+      for (const alpha of [0, 0.5]) {
+        const y = root.step(f, alpha, R);
+        rows.push({ tick: f.stateTick, alpha, y, want: aerialLift(m, f.attack!.startup, f.stateTick + alpha), sim: f.lift });
+      }
+      w.step([idle(), idle()]);
+    }
+    return { rows, S, air: m.aerial!, root, f };
+  }
+
+  for (const k of AERIAL) {
+    it(`${k}: takeoff, apex, descent and landing match aerialLift exactly`, () => {
+      const { rows, S, air } = render(k);
+      const t0 = S - air.takeoff;
+      const t1 = S + air.land;
+      for (const r of rows) expect(r.y, `${k} t${r.tick}+${r.alpha}`).toBe(r.want);
+      // On ticks the rendered root equals the simulation's lift.
+      for (const r of rows.filter((x) => x.alpha === 0)) expect(r.y).toBe(r.sim);
+      // Takeoff: on the mat through t0, off it right after.
+      expect(rows.find((r) => r.tick === t0 && r.alpha === 0)!.y).toBe(0);
+      expect(rows.find((r) => r.tick === t0 && r.alpha === 0.5)!.y).toBeGreaterThan(0);
+      // Apex: the full planned height at the midpoint.
+      expect(Math.max(...rows.map((r) => r.y))).toBeCloseTo(air.lift, 9);
+      // Descent: strictly falling on the curve after the apex, with no gravity lag.
+      const down = rows.filter((r) => r.tick + r.alpha > (t0 + t1) / 2 && r.tick < t1);
+      expect(down.length).toBeGreaterThan(8);
+      for (let i = 1; i < down.length; i++) expect(down[i].y).toBeLessThan(down[i - 1].y);
+      // Landing: back on the mat on the simulation's landing tick and every frame after.
+      for (const r of rows.filter((x) => x.tick >= t1)) expect(r.y, `${k} landed t${r.tick}`).toBe(0);
+    });
+  }
+
+  it('lands with the simulation even at low frame rates (large dt)', () => {
+    const w = makeWorld(3);
+    const f = w.fighters[0];
+    const root = new RootLift();
+    w.step([atk('tornado'), idle()]);
+    while (f.state === 'attack') {
+      expect(root.step(f, 0, 1 / 20)).toBe(f.lift);
+      w.step([idle(), idle()]);
+    }
+  });
+
+  it('an attack interrupted mid-air falls under gravity to the mat', () => {
+    const w = makeWorld(3);
+    const f = w.fighters[0];
+    const root = new RootLift();
+    w.step([atk('tornado'), idle()]);
+    while (f.lift < 0.25) {
+      root.step(f, 0, 1 / 60);
+      w.step([idle(), idle()]);
+    }
+    const y0 = root.step(f, 0, 1 / 60);
+    expect(y0).toBeGreaterThan(0.25);
+    // Interrupted: the fighter is in hit-stun, no attack.
+    const hit = { state: 'hitstun' as const, attack: null, stateTick: 1 };
+    const ys: number[] = [];
+    let t = 0;
+    while (root.step(hit, 0, 1 / 60) > 0 && t < 120) {
+      ys.push(root.y);
+      t++;
+    }
+    // Continuous (no snap to the mat) and accelerating.
+    expect(y0 - ys[0]).toBeLessThan(0.01);
+    for (let i = 1; i < ys.length; i++) expect(ys[i]).toBeLessThan(ys[i - 1]);
+    expect(ys[0] - ys[1]).toBeLessThan(ys[ys.length - 2] - ys[ys.length - 1]);
+    // Free fall from y0 takes sqrt(2*y0/g).
+    expect(t / 60).toBeCloseTo(Math.sqrt((2 * y0) / AIR_GRAVITY), 1);
+    expect(root.y).toBe(0);
+    expect(root.vy).toBe(0);
+    // A grounded fighter stays on the mat.
+    expect(root.step(hit, 0, 1 / 60)).toBe(0);
+  });
+
+  it('a real hit mid-air hands over to the fall, then the next jump follows the curve again', () => {
+    const w = makeWorld(3);
+    const f = w.fighters[0];
+    const root = new RootLift();
+    w.step([atk('jumpBack'), idle()]);
+    while (f.lift < 0.2) {
+      root.step(f, 0, 1 / 60);
+      w.step([idle(), idle()]);
+    }
+    root.step(f, 0, 1 / 60);
+    f.receiveHit(20, 0, 0, { zone: 'body', heavy: false, fromYaw: Math.PI, kind: 'round', side: 0 });
+    expect(f.state).not.toBe('attack');
+    expect(f.lift).toBe(0);
+    const y = root.step(f, 0, 1 / 60);
+    expect(y).toBeGreaterThan(0.15); // falls rather than snapping to the sim's 0
+    for (let i = 0; i < 60 && f.state !== 'idle'; i++) {
+      w.step([idle(), idle()]);
+      root.step(f, 0, 1 / 60);
+    }
+    expect(root.y).toBe(0);
+  });
+
+  it('replay rows drive the rendered root exactly as the live match does', () => {
+    for (const k of AERIAL) {
+      const w = makeWorld(1.05);
+      const v = new FighterView(0);
+      const row = new Float32Array(ROW);
+      const live = new RootLift();
+      const replay = new RootLift();
+      for (let t = 0; t < 70; t++) {
+        w.step([t === 0 ? atk(k) : idle(), idle()]);
+        writeRow(row, 0, w);
+        v.read(row, 0);
+        const a = live.step(w.fighters[0], 0, 1 / 60);
+        const b = replay.step(v as never, 0, 1 / 60);
+        expect(b, `${k} t${t}`).toBeCloseTo(a, 6);
+      }
+    }
   });
 });
 

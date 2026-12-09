@@ -171,7 +171,8 @@ The numbers are provisional, as in 16A.
   - Aerial techniques travel only while airborne; the advance is spread over the airtime, with no ground travel before takeoff.
   - Velocity is zeroed on the landing tick, so the feet plant.
   - Facing is locked while airborne (no steering mid-jump) and resumes on landing.
-- **Interrupted jumps:** a jump cut short by a hit ends in the simulation at once. The renderer then lets the body fall under gravity rather than snapping to the floor (render-only; see limitations).
+- **Rendered height:** through an uninterrupted aerial attack the renderer's root follows `aerialLift` exactly (takeoff, apex, descent and landing on the simulation's tick, at any frame rate).
+- **Interrupted jumps:** a jump cut short by a hit ends in the simulation at once. Only then does the renderer let the body fall under gravity rather than snapping to the floor (render-only; see limitations).
 - **Animation** (procedural keys in `attackKeys`):
   - **Spinning hook:** a load and pivot on the lead foot, then a look over the shoulder with the back turned and the knee rising behind. The straight leg is carried round through the first, middle and last anchors of its path, then follows through on a whiff or re-chambers and completes the turn.
   - **Tornado:** a step-through under the body as the turn begins, a crouch with the back to the opponent, then takeoff through the toes. In the air the lead knee drives up and the kicking leg chambers; the roundhouse lands at yaw −282° (≡ 78°, the roundhouse's own impact angle). The feet reach for the mat, land on the simulation's landing tick, absorb and settle.
@@ -207,8 +208,8 @@ The Rotation set on the compact wheel:
 
 ## Verification (16B)
 
-- `npm run typecheck`: clean. `npm test`: 22 files, 338 passed (1 skipped, as before).
-- `tests/phase16b-rotation.test.ts` (21 tests) covers:
+- `npm run typecheck`: clean. `npm test`: 22 files, 344 passed (1 skipped, as before).
+- `tests/phase16b-rotation.test.ts` (27 tests) covers:
   - **ids and data:** append-only order and the golden recording of the original eight;
   - **codec:** the new ids round-trip;
   - **turning:** every technique is a turning kick exactly when its animation shows the back to the opponent before contact (all 16), and the Competitive verdict agrees;
@@ -216,7 +217,8 @@ The Rotation set on the compact wheel:
   - **scoring:** Competitive gives 4 and 6 points;
   - **lift:** the curve's shape; the fighter leaves and meets the mat on the planned ticks; it travels only in the air and is stationary after landing; the strike point rises with the root; hurt volumes rise; facing is locked mid-jump;
   - **contact:** each technique hits once in its window, is blocked from the front and whiffs out of range; the spinning hook's lateral sweep;
-  - **replay:** rows reproduce the lift and the hit reaction tick by tick;
+  - **rendered root (`RootLift`):** takeoff, apex, descent and landing equal `aerialLift` on every render frame (120 Hz and 20 Hz) and land on the simulation's tick; an interrupted jump (synthetic and a real mid-air hit) falls continuously under gravity to the mat;
+  - **replay:** rows reproduce the lift and the hit reaction tick by tick, and drive the rendered root exactly as the live match does;
   - **rollback:** snapshot and restore mid-air reproduce the jump exactly; two rollback peers trading the new kicks over a lossy, jittery link (with over 100 airborne frames) end with identical checksums and no desyncs;
   - **Rotation set:** the mapping (keyboard, gamepad and touch share `press()`) and the coach hints.
 - `npm run build` and the `server/` typecheck pass.

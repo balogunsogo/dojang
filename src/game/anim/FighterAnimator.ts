@@ -26,6 +26,31 @@ const Z = new THREE.Vector3(0, 0, 1);
 const POINT_ANGLE = 58 * DEG;
 const TICK = 1 / 60;
 
+/** Gravity for the rendered fall when an aerial attack is interrupted mid-air (m/s²). */
+export const AIR_GRAVITY = 9.8;
+
+/**
+ * Rendered root height for aerial techniques. While the fighter is in an aerial attack it
+ * follows `aerialLift` exactly (takeoff, apex, descent and landing on the simulation's tick).
+ * Only when that attack ends mid-air (hit, rollback correction) does it fall under gravity.
+ */
+export class RootLift {
+  y = 0;
+  vy = 0;
+  step(f: Pick<Fighter, 'state' | 'attack' | 'stateTick'>, alpha: number, dt: number): number {
+    const a = f.state === 'attack' ? f.attack : null;
+    if (a?.move.aerial) {
+      this.y = aerialLift(a.move, a.startup, f.stateTick + alpha);
+      this.vy = 0;
+    } else if (this.y > 0) {
+      this.vy += AIR_GRAVITY * dt;
+      this.y = Math.max(0, this.y - this.vy * dt);
+      if (this.y === 0) this.vy = 0;
+    }
+    return this.y;
+  }
+}
+
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _pole = new THREE.Vector3();
@@ -144,9 +169,8 @@ export class FighterAnimator {
   overridePose: Pose | null = null;
   /** Root height used with overridePose (pose lab). */
   overrideLift = 0;
-  /** Rendered root height (m) and its fall speed: follows the attack's lift exactly, and falls under gravity if a jump is cut short (hit in the air). */
-  private airY = 0;
-  private airVy = 0;
+  /** Rendered root height: follows the attack's lift exactly, falls under gravity if a jump is cut short. */
+  private readonly air = new RootLift();
 
   /** `floorProbe: false` skips the KO floor-contact setup (menu fighters never fall). */
   constructor(group: THREE.Group, model: THREE.Object3D, clips: THREE.AnimationClip[], seed = 1, opts: { floorProbe?: boolean } = {}) {
@@ -205,16 +229,7 @@ export class FighterAnimator {
   /** Aerial techniques: the same parabola the simulation uses, sampled between ticks. */
   private rootLift(f: Fighter, alpha: number, dt: number): number {
     if (this.overridePose) return this.overrideLift;
-    const a = f.state === 'attack' ? f.attack : null;
-    const target = a ? aerialLift(a.move, a.startup, f.stateTick + alpha) : 0;
-    if (target >= this.airY - 1e-4) {
-      this.airY = target;
-      this.airVy = 0;
-    } else {
-      this.airVy += 9.8 * dt;
-      this.airY = Math.max(target, this.airY - this.airVy * dt);
-    }
-    return this.airY;
+    return this.air.step(f, alpha, dt);
   }
 
   /**
