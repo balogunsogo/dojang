@@ -1,6 +1,8 @@
 import type { AttackKind } from '../game/input/actions';
+import { type Slot, slotKind, type TechniqueSetId } from '../game/input/techniqueSets';
 
-export type WheelKick = Exclude<AttackKind, 'punch'>;
+/** A wheel position is a kick slot; the technique set says which technique it throws. */
+export type WheelKick = Slot;
 
 /**
  * Technique wheel geometry (compact touch scheme). The wheel fans out up and
@@ -66,7 +68,8 @@ export function pickWheel(dx: number, dy: number): WheelPick | null {
   return { kind: best.kind, head: ring === 'rear' && r >= WHEEL_HEAD_RADIUS };
 }
 
-export const KICK_LABEL: Record<WheelKick, [string, string]> = {
+/** Short label and Korean/sub label per technique (wheel, Kick button, classic buttons). */
+export const KICK_LABEL: Record<Exclude<AttackKind, 'punch'>, [string, string]> = {
   front: ['Front', 'Ap'],
   round: ['Round', 'Dollyeo'],
   side: ['Side', 'Yeop'],
@@ -74,4 +77,12 @@ export const KICK_LABEL: Record<WheelKick, [string, string]> = {
   leadFront: ['L·Front', 'lead leg'],
   leadRound: ['L·Round', 'lead leg'],
   leadSide: ['L·Side', 'cut kick'],
+  axe: ['Axe', 'Naeryeo'],
+  leadAxe: ['L·Axe', 'lead leg'],
+  hook: ['Hook', 'Huryeo'],
+  push: ['Push', 'Mireo'],
+  twist: ['Twist', 'Bituro'],
 };
+
+/** The label pair for a slot under a technique set. */
+export const slotLabel = (set: TechniqueSetId, slot: Slot): [string, string] => KICK_LABEL[slotKind(set, slot) as Exclude<AttackKind, 'punch'>];

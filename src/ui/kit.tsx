@@ -257,10 +257,17 @@ export function SettingSlider({ label, value, min, max, step, onChange, format }
   );
 }
 
-export function SettingChoice<T extends string | number>(props: { label: string; value: T; options: [T, ReactNode][]; onChange(v: T): void; testid?: string }) {
+export function SettingChoice<T extends string | number>(props: { label: string; hint?: string; value: T; options: [T, ReactNode][]; onChange(v: T): void; testid?: string }) {
   return (
     <div className="setting-row choice">
-      <span className="name">{props.label}</span>
+      {props.hint ? (
+        <span className="text">
+          <span className="name">{props.label}</span>
+          <span className="desc">{props.hint}</span>
+        </span>
+      ) : (
+        <span className="name">{props.label}</span>
+      )}
       <Segmented small label={props.label} value={props.value} options={props.options} onChange={props.onChange} testid={props.testid} />
     </div>
   );

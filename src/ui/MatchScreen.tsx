@@ -1,4 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { setActiveTechniqueSet } from '../game/input/techniqueSets';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GameSession } from '../game/GameSession';
@@ -179,6 +180,13 @@ export function MatchScreen() {
   useEffect(() => {
     session?.setPrefs({ cameraAssist: settings.cameraAssist, reduceShake: settings.reduceShake, reduceFlash: settings.reduceFlash });
   }, [session, settings.cameraAssist, settings.reduceShake, settings.reduceFlash]);
+
+  // Technique set: the device maps kick slots before the intent leaves this machine.
+  useEffect(() => {
+    input.techniqueSet = settings.techniqueSet;
+    if (input2) input2.techniqueSet = settings.techniqueSet;
+    setActiveTechniqueSet(settings.techniqueSet);
+  }, [input, input2, settings.techniqueSet]);
 
   useEffect(() => {
     session?.setCoachPrefs({ enabled: settings.trainingTips, showTouch, controlScheme: settings.controlScheme });

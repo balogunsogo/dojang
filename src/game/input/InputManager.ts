@@ -1,4 +1,5 @@
 import { type ActionState, type AttackKind, emptyActions, LEAD_OF, type TargetHeight } from './actions';
+import { type Slot, slotKind, type TechniqueSetId } from './techniqueSets';
 import { noteGamepad } from './device';
 
 /**
@@ -116,6 +117,11 @@ export class InputManager {
   private readonly keys: Record<string, string>;
   private readonly padFor: (connected: number) => number | null;
   private readonly pointer: boolean;
+  /**
+   * Which technique each kick slot throws (Phase 16). Applied here, on the
+   * device, so the simulation, netplay and replays only see final techniques.
+   */
+  techniqueSet: TechniqueSetId = 'core';
 
   constructor(o: InputOptions = {}) {
     this.keys = o.keys ?? KEY_BINDINGS;
@@ -181,6 +187,7 @@ export class InputManager {
     if (atk) {
       // Holding the lead modifier (F) turns a rear-leg kick into its lead-leg version.
       if (this.held.has('lead') && LEAD_OF[atk]) atk = LEAD_OF[atk]!;
+      if (atk !== 'punch') atk = slotKind(this.techniqueSet, atk as Slot);
       this.edges.attack = atk;
       // Latch the target height at press time so a quick modifier tap is never lost.
       if (height) this.edges.attackHeight = height;
