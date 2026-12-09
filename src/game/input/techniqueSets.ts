@@ -15,7 +15,7 @@ export const SLOTS: readonly Slot[] = ['front', 'round', 'side', 'back', 'leadFr
 export const REAR_SLOTS: readonly Slot[] = ['front', 'round', 'side', 'back'];
 export const LEAD_SLOTS: readonly Slot[] = ['leadFront', 'leadRound', 'leadSide'];
 
-export type TechniqueSetId = 'core' | 'precision';
+export type TechniqueSetId = 'core' | 'precision' | 'rotation';
 
 export interface TechniqueSet {
   id: TechniqueSetId;
@@ -38,10 +38,18 @@ export const TECHNIQUE_SETS: Record<TechniqueSetId, TechniqueSet> = {
     description: 'Axe, roundhouse, hook and twisting kicks; push kick, lead roundhouse and lead axe',
     slots: { front: 'axe', round: 'round', side: 'hook', back: 'twist', leadFront: 'push', leadRound: 'leadRound', leadSide: 'leadAxe' },
   },
+  // Phase 16B: the spinning and jumping kicks on the rear-leg slots; the
+  // roundhouse and the quick Core lead-leg kicks stay for probing and range.
+  rotation: {
+    id: 'rotation',
+    name: 'Rotation',
+    description: 'Tornado, roundhouse, spinning hook and jumping back kicks; Core lead-leg kicks',
+    slots: { front: 'tornado', round: 'round', side: 'spinHook', back: 'jumpBack', leadFront: 'leadFront', leadRound: 'leadRound', leadSide: 'leadSide' },
+  },
 };
-export const TECHNIQUE_SET_IDS: readonly TechniqueSetId[] = ['core', 'precision'];
+export const TECHNIQUE_SET_IDS: readonly TechniqueSetId[] = ['core', 'precision', 'rotation'];
 
-export const isTechniqueSet = (v: unknown): v is TechniqueSetId => v === 'core' || v === 'precision';
+export const isTechniqueSet = (v: unknown): v is TechniqueSetId => v === 'core' || v === 'precision' || v === 'rotation';
 
 /** The technique a slot throws in a set. */
 export const slotKind = (set: TechniqueSetId, slot: Slot): AttackKind => TECHNIQUE_SETS[set].slots[slot];

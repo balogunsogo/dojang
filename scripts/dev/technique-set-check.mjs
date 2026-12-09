@@ -76,6 +76,34 @@ const moveOf = (p) => p.evaluate(() => window.__dojang.session.world.fighters[0]
   await p.screenshot({ path: `${out}/technique-set-setting.png` });
   await ctx.close();
 }
+// Phase 16B: Rotation on compact touch: the Kick button throws a tornado that leaves the mat.
+{
+  const { ctx, p } = await open({ techniqueSet: 'rotation', selectedKick: 'front' });
+  const label = await p.locator('[data-testid=kick-main] .l').textContent();
+  check('Rotation: Kick button shows Tornado', label === 'Tornado', label);
+  await p.evaluate(() => {
+    const w = window.__dojang.session.world;
+    w.fighters[0].x = 0;
+    w.fighters[0].z = -0.55;
+    w.fighters[1].x = 0;
+    w.fighters[1].z = 0.5;
+  });
+  const box = await p.locator('[data-testid=kick-main]').boundingBox();
+  const cdp = await ctx.newCDPSession(p);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await p.waitForFunction(() => window.__dojang.session.world.fighters[0].lift > 0.25, null, { timeout: 3000 });
+  check('Rotation: tapping Kick throws the tornado (airborne)', (await moveOf(p)) === 'tornado');
+  await p.screenshot({ path: `${out}/rotation-tornado.png` });
+  await p.waitForTimeout(1500);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 2 }] });
+  await p.waitForTimeout(700);
+  const items = await p.$$eval('[data-testid=kick-wheel] .wheel-item .l', (els) => els.map((e) => e.textContent));
+  check('Rotation: wheel lists Tornado / Round / S·Hook / J·Back', ['Tornado', 'Round', 'S·Hook', 'J·Back'].every((l) => items.includes(l)), items.join(' '));
+  await p.screenshot({ path: `${out}/rotation-wheel.png` });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await ctx.close();
+}
 await b.close();
 console.log(`\n${pass}/${pass + fail} checks passed`);
 process.exit(fail ? 1 : 0);

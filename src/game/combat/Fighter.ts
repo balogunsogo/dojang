@@ -2,7 +2,7 @@ import { dhypot, dsin, dcos } from '../dmath';
 import { ARENA_HALF, DT, STAMINA_MAX } from '../config';
 import type { AttackKind, FighterIntent, TargetHeight } from '../input/actions';
 import { approachAngle, clamp, smoothstep, type V3, wrapAngle, yawOf } from '../math';
-import { MOVES, type MoveDef, moveTotal, resolveHeight, staminaCost, startupOf } from './moves';
+import { aerialLift, MOVES, type MoveDef, moveTotal, PATH_MIN_REACH, resolveHeight, staminaCost, startupOf } from './moves';
 
 export type FighterStateName =
   | 'idle'
@@ -199,11 +199,27 @@ export class Fighter {
       }
       case 'attack': {
         const a = this.attack!;
-        turnRate = ATTACK_TURN_RATE;
         const t = this.stateTick;
+        const air = a.move.aerial;
+        // Committed once airborne: no steering until the feet are back down.
+        turnRate = air && this.lift > 0 ? 0 : ATTACK_TURN_RATE;
         if (t === a.startup) this.latchImpact(opp);
-        // Root motion: travel forward through startup + active.
-        if (t < a.startup + a.move.active) {
+        if (air) {
+          // Aerial techniques travel only while in the air (the feet never slide on the mat).
+          const t0 = a.startup - air.takeoff;
+          const t1 = a.startup + air.land;
+          if (t >= t0 && t < t1) {
+            const adv = a.move.advance / (t1 - t0) / DT;
+            desiredVX = dsin(this.yaw) * adv;
+            desiredVZ = dcos(this.yaw) * adv;
+            this.vx = desiredVX;
+            this.vz = desiredVZ;
+          } else if (t === t1) {
+            // Landing: the feet plant and absorb the travel.
+            this.vx = this.vz = 0;
+          }
+        } else if (t < a.startup + a.move.active) {
+          // Root motion: travel forward through startup + active.
           const adv = a.move.advance / (a.startup + a.move.active) / DT;
           desiredVX = dsin(this.yaw) * adv;
           desiredVZ = dcos(this.yaw) * adv;
@@ -353,7 +369,7 @@ export class Fighter {
     const d = dhypot(opp.x - this.x, opp.z - this.z);
     const depth = a.height === 'head' ? 0.08 : 0.14;
     // Path techniques (axe, hook) chamber out at full depth; they shorten down to 0.5 m.
-    const minF = a.move.path ? 0.5 : a.move.chamber[2] + 0.18;
+    const minF = a.move.path ? PATH_MIN_REACH : a.move.chamber[2] + 0.18;
     const f = clamp(d - depth, minF, nominal[2]);
     a.impact = [nominal[0], nominal[1], f];
   }
@@ -373,7 +389,9 @@ export class Fighter {
     const local: V3 = [(c[0] + (i[0] - c[0]) * t) * m, c[1] + (i[1] - c[1]) * t, c[2] + (i[2] - c[2]) * t];
     const cs = dcos(this.yaw);
     const sn = dsin(this.yaw);
-    return [this.x + local[0] * cs + local[2] * sn, local[1], this.z - local[0] * sn + local[2] * cs];
+    // Aerial techniques: the strike rises with the root at that instant of the window.
+    const y = a.move.aerial ? local[1] + aerialLift(a.move, a.startup, a.startup + progress * a.move.active) : local[1];
+    return [this.x + local[0] * cs + local[2] * sn, y, this.z - local[0] * sn + local[2] * cs];
   }
 
   /**
@@ -397,7 +415,18 @@ export class Fighter {
     const lz = p[2] + (q[2] - p[2]) * f + shift;
     const cs = dcos(this.yaw);
     const sn = dsin(this.yaw);
-    return [this.x + lx * cs + lz * sn, ly, this.z - lx * sn + lz * cs];
+    const y = a.move.aerial ? ly + aerialLift(a.move, a.startup, a.startup + progress * a.move.active) : ly;
+    return [this.x + lx * cs + lz * sn, y, this.z - lx * sn + lz * cs];
+  }
+
+  /**
+   * Height of the root above the mat (m): non-zero only during the airborne
+   * part of an aerial technique. Derived from the attack tick, so rollback
+   * and replays reproduce it without storing it.
+   */
+  get lift(): number {
+    const a = this.attack;
+    return this.state === 'attack' && a ? aerialLift(a.move, a.startup, this.stateTick) : 0;
   }
 
   private regenStamina() {

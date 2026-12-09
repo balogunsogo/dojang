@@ -664,7 +664,7 @@ export class GameSession {
         // The whoosh peaks when the technique actually extends (end of startup).
         const atk = this.world.fighters[e.fighter].attack;
         const strikeIn = (atk?.startup ?? 8) / 60;
-        const kind = e.move.limb === 'rearHand' ? 'punch' : e.move.id === 'back' || e.move.id === 'side' ? 'turning' : e.move.limb === 'leadFoot' ? 'leadKick' : 'kick';
+        const kind = e.move.limb === 'rearHand' ? 'punch' : e.move.turning || e.move.id === 'side' ? 'turning' : e.move.limb === 'leadFoot' ? 'leadKick' : 'kick';
         audio.technique({ kind, strikeIn, who: e.fighter });
         break;
       }

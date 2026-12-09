@@ -35,11 +35,14 @@ const NAME: Record<AttackKind, string> = {
   hook: 'Hook kick',
   push: 'Push kick',
   twist: 'Twisting kick',
+  spinHook: 'Spinning hook kick',
+  tornado: 'Tornado kick',
+  jumpBack: 'Jumping back kick',
 };
 // Bindings are per kick slot; the active technique set says which technique a slot throws.
 const WHEEL: Record<Slot, string> = { front: 'Front', round: 'Round', side: 'Side', back: 'Back', leadFront: 'Front', leadRound: 'Round', leadSide: 'Side' };
 /** Touch labels of the Phase 16 techniques (as on the wheel and classic buttons). */
-const SHORT: Partial<Record<AttackKind, string>> = { axe: 'Axe', leadAxe: 'L·Axe', hook: 'Hook', push: 'Push', twist: 'Twist' };
+const SHORT: Partial<Record<AttackKind, string>> = { axe: 'Axe', leadAxe: 'L·Axe', hook: 'Hook', push: 'Push', twist: 'Twist', spinHook: 'S·Hook', tornado: 'Tornado', jumpBack: 'J·Back' };
 const KEY: Record<Slot | 'punch', string> = { punch: 'J', front: 'K', round: 'L', side: 'U', back: 'I', leadFront: 'F + K', leadRound: 'F + L', leadSide: 'F + U' };
 const PAD: Record<Slot | 'punch', PadButton | string> = { punch: 'X', front: 'A', round: 'B', side: 'Y', back: 'RB', leadFront: 'D-pad ↑', leadRound: 'D-pad →', leadSide: 'D-pad ←' };
 const pad = (b: PadButton | string) => (b.startsWith('D-pad') ? b : padLabel(b as PadButton));

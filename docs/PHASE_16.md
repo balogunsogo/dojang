@@ -1,6 +1,12 @@
-# Phase 16A — Expanded techniques: grounded foundations
+# Phase 16 — Expanded techniques
 
-Five new techniques: **Axe**, **Lead-leg axe**, **Hook**, **Push** and **Twisting**. A **Technique set** setting lets players reach them. The default controls, the original eight techniques, online play, replays and progression are unchanged. This follows `DOJANG_PHASE_16_TECHNICAL_DISCOVERY.md` §7 (16A) and §12. 16B and 16C have not started.
+- [Phase 16A — grounded foundations](#phase-16a--grounded-foundations): axe, lead-leg axe, hook, push, twisting.
+- [Phase 16B — rotation and aerial](#phase-16b--rotation-and-aerial): spinning hook, tornado, jumping back.
+- Phase 16C (deception, footwork, combinations) has not started.
+
+# Phase 16A — grounded foundations
+
+Five new techniques: **Axe**, **Lead-leg axe**, **Hook**, **Push** and **Twisting**. A **Technique set** setting lets players reach them. The default controls, the original eight techniques, online play, replays and progression are unchanged. This follows `DOJANG_PHASE_16_TECHNICAL_DISCOVERY.md` §7 (16A) and §12.
 
 ## Release note
 
@@ -127,3 +133,112 @@ Precision on touch (compact wheel, classic buttons) and the setting:
 - **Server version check:** the room server checks the guest's version against the host's but does not re-check a host's version on reconnect. This was already true; unlikely in practice, because a reconnect reloads the same build.
 - **Drills:** the core drills ask for core techniques. With Precision selected, the coach says to switch to Core for those steps. There is no "New kicks" practice drill yet; Technique practice and the kick challenges accept every technique.
 - **Real phones:** observations are pending production testing, per the ship-first workflow.
+
+# Phase 16B — rotation and aerial
+
+Three turning techniques: **Spinning hook**, **Tornado** and **Jumping back**. The tornado and jumping back kick are delivered in the air, using a short, deterministic jump. A third technique set, **Rotation**, carries them. Core and Precision are unchanged, the original eight still match the `main` recording exactly, and online play, replays and progression need no format change. This follows the discovery document's §3.4, §3.5, §4 and §7 (16B).
+
+## Release note (16B)
+
+> **New turning kicks: spinning hook, tornado and jumping back.** Choose **Settings → Controls → Technique set → Rotation**: tornado on the front-kick button, spinning hook on side, jumping back kick on back. Your roundhouse and the Core lead-leg kicks stay where they are. All three are turning kicks in Competitive (4 points to the trunk, 6 to the head) and leave you exposed if they miss. They work on touch, keyboard and gamepad, for guests too.
+
+## The techniques (16B)
+
+The numbers are provisional, as in 16A.
+
+| Technique | Korean | Target | Startup / active / recovery | Stamina | Damage | Turn | Airborne | Strike |
+|---|---|---|---|---|---|---|---|---|
+| Spinning hook | Dwi huryeo chagi | head | 17 / 4 / 24 | 18 | 15 | 270° | no | The heel sweeps across the head on a lateral path, carried round by the spin |
+| Tornado | Dolgae chagi | body / head | 19 / 4 / 26 | 20 | 16 | 360° | 0.32 m apex, 8 ticks before to 9 after the active start | An airborne roundhouse at the three-quarter turn |
+| Jumping back kick | Twieo dwi chagi | body | 18 / 5 / 26 | 20 | 18 | 180° | 0.30 m apex, 7 ticks before to 8 after | A heel straight back, in the air |
+
+- **Rotation and turning bonus:**
+  - All three spin clockwise from above, the back-kick direction: the rear shoulder leads and the head looks over it.
+  - Each turn completes, so recovery ends a full turn later, facing the opponent.
+  - All three are turning techniques (`turnDegrees` ≥ 180). Competitive scoring uses the existing `Ruleset` path unchanged.
+- **Risk:** long recovery, no combination cancel (`cancelAfter: 99`) and the highest stamina costs in the game. These give a strong whiff and landing penalty.
+
+## Architecture (16B)
+
+- **Ids:** `spinHook`, `tornado` and `jumpBack` are appended at indices 13–15. The 5-bit codec has room up to 31.
+- **Aerial model** (`MoveDef.aerial`, `aerialLift`):
+  - The root height is a fixed parabola of the attack tick. It is zero outside takeoff → landing, set relative to the attack's own startup (so a tired, slower start shifts the jump with it).
+  - It is a pure function of the move and the tick, so the simulation, rollback re-simulation, replays and every render rate compute the same value. Nothing new is stored or sent.
+  - `Fighter.lift` and the replay view's `FighterView.lift` both derive it from the attack state.
+- **Strike point:** the strike point of an aerial technique rises with the root at that exact instant of the active window. Its move geometry is authored relative to the airborne root, so the scored contact lands on the trunk or head.
+- **Hurt volumes:** an airborne fighter's head, trunk and leg volumes rise with it (`testStrike` and `testLegs` take the defender's lift). A low strike can pass under a jump, and a high one can meet it.
+- **No floating or sliding:**
+  - Aerial techniques travel only while airborne; the advance is spread over the airtime, with no ground travel before takeoff.
+  - Velocity is zeroed on the landing tick, so the feet plant.
+  - Facing is locked while airborne (no steering mid-jump) and resumes on landing.
+- **Rendered height:** through an uninterrupted aerial attack the renderer's root follows `aerialLift` exactly (takeoff, apex, descent and landing on the simulation's tick, at any frame rate).
+- **Interrupted jumps:** a jump cut short by a hit ends in the simulation at once. Only then does the renderer let the body fall under gravity rather than snapping to the floor (render-only; see limitations).
+- **Animation** (procedural keys in `attackKeys`):
+  - **Spinning hook:** a load and pivot on the lead foot, then a look over the shoulder with the back turned and the knee rising behind. The straight leg is carried round through the first, middle and last anchors of its path, then follows through on a whiff or re-chambers and completes the turn.
+  - **Tornado:** a step-through under the body as the turn begins, a crouch with the back to the opponent, then takeoff through the toes. In the air the lead knee drives up and the kicking leg chambers; the roundhouse lands at yaw −282° (≡ 78°, the roundhouse's own impact angle). The feet reach for the mat, land on the simulation's landing tick, absorb and settle.
+  - **Jumping back kick:** a pivot and sink, a jump, a tucked chamber with the back turned, then the heel straight back. The fighter lands still turned, absorbs, then finishes the turn.
+  - **Landing variants:**
+    - hit: retract;
+    - blocked: rebound;
+    - whiff: over-rotation and a deeper landing.
+  - The yaw turns continuously through startup and the active window (tested), so there is no snap.
+- **Animator:** the root height follows the same `aerialLift` curve, interpolated between ticks. The blob shadow stays on the mat, and the camera still frames the ground positions, so it doesn't bob.
+- **Reaction side:** the spinning hook and tornado arrive from the attacker's left, as the hook and lead roundhouse do.
+- **Audio:** the turning whoosh now comes from `move.turning` (plus the side kick, as before), in play and in replays. It is unchanged for the original eight.
+- **Rotation set:** front→tornado, round→round, side→spinning hook, back→jumping back, with the Core lead-leg kicks.
+  - The labels are Tornado, S·Hook and J·Back.
+  - The coach names the Rotation slot, or says to switch to Rotation.
+  - Core and Precision are byte-for-byte unchanged (tested).
+- **AI:**
+  - The new kicks join the opt-in tactical pool (`aiWeight` 0.35 spinning hook, 0.2 tornado and jumping back; none at White belt). They are never used to punish, stop-kick or combo.
+  - A seeded check (6 seeds, 2 min per difficulty and ruleset) shows their share of AI attacks:
+    - Competitive: Red belt 7%, Black belt 11%;
+    - Arcade: Red belt 8%, Black belt 13%.
+  - Most of the Arcade share is the jumping back kick (5–10%, valued by damage there). The back kick stays the most used, as before.
+- **Reduced motion:** nothing new moves the camera. Turning hits use the existing shake and flash paths, so Reduce camera shake and Reduce hit flashes apply as before.
+
+Pose lab (side and three-quarter). Aerial rows show stance · mid-startup · takeoff · active start · impact · landing · late recovery:
+
+![Pose lab 16B, side](phase16/pose-lab-16b-side.jpg)
+![Pose lab 16B, three-quarter](phase16/pose-lab-16b-quarter.jpg)
+
+The Rotation set on the compact wheel:
+
+![Rotation wheel](phase16/rotation-wheel.jpg)
+
+## Verification (16B)
+
+- `npm run typecheck`: clean. `npm test`: 22 files, 344 passed (1 skipped, as before).
+- `tests/phase16b-rotation.test.ts` (27 tests) covers:
+  - **ids and data:** append-only order and the golden recording of the original eight;
+  - **codec:** the new ids round-trip;
+  - **turning:** every technique is a turning kick exactly when its animation shows the back to the opponent before contact (all 16), and the Competitive verdict agrees;
+  - **spins:** they complete to STANCE − 360° for every outcome and turn monotonically, with no snap;
+  - **scoring:** Competitive gives 4 and 6 points;
+  - **lift:** the curve's shape; the fighter leaves and meets the mat on the planned ticks; it travels only in the air and is stationary after landing; the strike point rises with the root; hurt volumes rise; facing is locked mid-jump;
+  - **contact:** each technique hits once in its window, is blocked from the front and whiffs out of range; the spinning hook's lateral sweep;
+  - **rendered root (`RootLift`):** takeoff, apex, descent and landing equal `aerialLift` on every render frame (120 Hz and 20 Hz) and land on the simulation's tick; an interrupted jump (synthetic and a real mid-air hit) falls continuously under gravity to the mat;
+  - **replay:** rows reproduce the lift and the hit reaction tick by tick, and drive the rendered root exactly as the live match does;
+  - **rollback:** snapshot and restore mid-air reproduce the jump exactly; two rollback peers trading the new kicks over a lossy, jittery link (with over 100 airborne frames) end with identical checksums and no desyncs;
+  - **Rotation set:** the mapping (keyboard, gamepad and touch share `press()`) and the coach hints.
+- `npm run build` and the `server/` typecheck pass.
+- `node scripts/dev/technique-set-check.mjs <preview-url>`: 10/10. New checks: the Rotation Kick button shows and throws an airborne tornado, and the wheel lists the Rotation techniques.
+
+## Deviations (16B)
+
+- **Extension for curved paths:**
+  - The competitive "extension at contact" for curved-path techniques is now measured from the 0.5 m minimum the distance latch allows, not from the chamber.
+  - A path's chamber can sit at or beyond its impact depth. Before this, a slightly close 16A axe kick read as "No clean contact", and the hook read as always fully extended.
+  - Straight techniques are unchanged.
+- **Recorder fix:** `ReplayRecorder.dispose()` now also drops a set that was already sealed. A seeded replay test exposed it: with the new AI options, a Red-belt match ended within its window. Callers keep their own reference to a sealed set, so nothing else changes.
+- **Jumping back kick height:** it targets the body only, as the discovery document suggests ("body initially").
+- **Collision:** body collision stays planar. An airborne fighter still collides with the opponent, so a jump can't pass over them.
+
+## Known limitations (16B)
+
+- **Balance:** numbers are provisional; the six-fighter balance sweep is still to do.
+- **Hit mid-air:** when a fighter is hit in the air, the simulation puts them on the mat at once (hurt volumes back on the ground), while the renderer shows a short fall of about 0.25 s.
+- **Evasion:** the jumping back kick's evasion is modest. The trunk volume is generous (0.2 m radius plus the strike radius), so most body kicks still connect during the jump; only low strikes pass under.
+- **Tornado stance:** the tornado returns to the stance it started from (an arcade simplification; some schools land switched).
+- **Fighter size:** strike geometry is shared across fighter sizes, as for every technique.
+- **Real phones:** observations are pending production testing.

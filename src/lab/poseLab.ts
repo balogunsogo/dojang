@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FighterAnimator } from '../game/anim/FighterAnimator';
 import { attackKeys, GUARD, mirrorPose, sampleKeys, STANCE } from '../game/anim/poses';
 import type { AttackState } from '../game/combat/Fighter';
-import { MOVES, moveTotal, startupOf } from '../game/combat/moves';
+import { aerialLift, MOVES, moveTotal, startupOf } from '../game/combat/moves';
 import type { AttackKind, TargetHeight } from '../game/input/actions';
 import { CHARACTERS, createCharacter, loadFighterAsset } from '../game/render/characterFactory';
 
@@ -32,6 +32,10 @@ export async function runPoseLab(root: HTMLElement) {
     { kind: 'push', height: 'body' },
     { kind: 'twist', height: 'body' },
     { kind: 'twist', height: 'head' },
+    { kind: 'spinHook', height: 'head' },
+    { kind: 'tornado', height: 'body' },
+    { kind: 'tornado', height: 'head' },
+    { kind: 'jumpBack', height: 'body' },
   ].filter((r) => !only || only.split(',').includes(`${r.kind}${r.height === 'head' ? '-head' : ''}`)) as { kind: AttackKind; height: TargetHeight }[];
   const cols = ['stance', 's0.5', 'chamber', 'a0', 'impact', 'r0.4', 'r0.8'];
   const cellW = Math.floor(W / cols.length);
@@ -111,15 +115,21 @@ export async function runPoseLab(root: HTMLElement) {
     const S = atk.startup;
     const A = atk.move.active;
     const R = atk.total - S - A;
-    const times = [0, S * 0.5, S * 0.85, S, S + A * 0.7, S + A + R * 0.4, S + A + R * 0.8];
+    const air = atk.move.aerial;
+    // Aerial rows: the takeoff and landing ticks replace "chamber" and "r0.4".
+    const times = air
+      ? [0, S * 0.5, S - air.takeoff, S, S + A * 0.7, S + air.land, S + A + R * 0.8]
+      : [0, S * 0.5, S * 0.85, S, S + A * 0.7, S + A + R * 0.4, S + A + R * 0.8];
     const keys = attackKeys(atk);
     times.forEach((t, c) => {
       const p = sampleKeys(keys, t);
       animA.overridePose = mirror ? mirrorPose(p) : p;
+      animA.overrideLift = aerialLift(atk.move, atk.startup, t);
       animA.update(dummyFighter(), 0, 0, 0, 0);
       drawCell(ri + 1, c);
     });
-    texts.push(`<div style="position:absolute;left:4px;top:${(ri + 1) * cellH + 4}px">${atk.move.name} (${row.height}) — ${cols.join(' | ')}</div>`);
+    animA.overrideLift = 0;
+    texts.push(`<div style="position:absolute;left:4px;top:${(ri + 1) * cellH + 4}px">${atk.move.name} (${row.height}) — ${(air ? ['stance', 's0.5', 'takeoff', 'a0', 'impact', 'landing', 'r0.8'] : cols).join(' | ')}</div>`);
   });
   label.innerHTML = texts.join('');
   (window as unknown as { __labReady: boolean }).__labReady = true;

@@ -6,7 +6,7 @@
  */
 import type { CombatWorld, MatchPhase } from '../combat/CombatWorld';
 import type { Fighter, FighterStateName } from '../combat/Fighter';
-import { MOVES } from '../combat/moves';
+import { aerialLift, MOVES } from '../combat/moves';
 import { ATTACK_KINDS, type AttackKind, type TargetHeight } from '../input/actions';
 
 export const STATES: FighterStateName[] = ['idle', 'dash', 'attack', 'guard', 'blockstun', 'hitstun', 'switch', 'ko', 'victory', 'down'];
@@ -100,6 +100,11 @@ export class FighterView {
   }
   get mirror(): number {
     return this.stance === 'orthodox' ? 1 : -1;
+  }
+  /** Root height of an aerial technique: derived from the recorded attack, exactly as Fighter.lift. */
+  get lift(): number {
+    const a = this.attack;
+    return this.state === 'attack' && a ? aerialLift(a.move, a.startup, this.stateTick) : 0;
   }
   read(src: Float32Array, r: number) {
     const o = r * ROW + WORLD_FIELDS + this.id * FIGHTER_FIELDS;
