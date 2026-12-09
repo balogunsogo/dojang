@@ -53,7 +53,7 @@ const atkState = (k: AttackKind, h: TargetHeight) => {
 describe('Phase 16B: technique ids and data', () => {
   it('appends spinning hook, tornado and jumping back after the 16A techniques', () => {
     expect(ATTACK_KINDS.slice(0, 13)).toEqual(['punch', 'front', 'round', 'side', 'back', 'leadFront', 'leadRound', 'leadSide', 'axe', 'leadAxe', 'hook', 'push', 'twist']);
-    expect(ATTACK_KINDS.slice(13)).toEqual(NEW);
+    expect(ATTACK_KINDS.slice(13, 16)).toEqual(NEW);
     for (const k of NEW) {
       expect(MOVES[k].id).toBe(k);
       expect(MOVES[k].aiWeight).toBeLessThan(0.5);

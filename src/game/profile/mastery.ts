@@ -36,6 +36,11 @@ export const TECHNIQUE_NAME: Record<AttackKind, string> = {
   spinHook: 'Spinning hook kick',
   tornado: 'Tornado kick',
   jumpBack: 'Jumping back kick',
+  questionMark: 'Question-mark kick',
+  switchRound: 'Switch roundhouse',
+  skipCut: 'Skipping cut kick',
+  // The second kick: the first is a roundhouse and counts as one.
+  doubleRound: 'Double roundhouse',
 };
 
 export interface MasteryState {

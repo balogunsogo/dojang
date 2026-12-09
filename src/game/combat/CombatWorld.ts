@@ -173,6 +173,8 @@ export class CombatWorld {
 
     if (this.hitstop > 0) {
       this.hitstop--;
+      a.holdFollowUp(intents[0]);
+      b.holdFollowUp(intents[1]);
       return;
     }
 
@@ -261,7 +263,9 @@ export class CombatWorld {
     // which is the defender's left.
     // Hook, twisting, spinning hook and tornado kicks sweep in from the attacker's left, as a lead roundhouse does.
     const fromLeft = move.id === 'leadRound' || move.id === 'hook' || move.id === 'twist' || move.id === 'spinHook' || move.id === 'tornado';
-    const side = move.id === 'round' ? att.mirror : fromLeft ? -att.mirror : 0;
+    // The question-mark kick and both switch-stance roundhouses are rear-leg roundhouses (by then, in the new stance).
+    const fromRight = move.id === 'round' || move.id === 'questionMark' || move.id === 'switchRound' || move.id === 'doubleRound';
+    const side = fromRight ? att.mirror : fromLeft ? -att.mirror : 0;
     const react = (heavy: boolean) => ({ zone, heavy, fromYaw: att.yaw, kind: move.id, side });
     const blocking = def.isGuarding && inGuardArc(def.yaw, def.x, def.z, att.x, att.z);
     if (blocking) {

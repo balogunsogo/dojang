@@ -20,13 +20,19 @@ export type AttackKind =
   // Phase 16B.
   | 'spinHook'
   | 'tornado'
-  | 'jumpBack';
+  | 'jumpBack'
+  // Phase 16C. doubleRound is the second kick of the double roundhouse: a lone
+  // press throws an ordinary roundhouse (the first kick); see MoveDef.followUp.
+  | 'questionMark'
+  | 'switchRound'
+  | 'skipCut'
+  | 'doubleRound';
 export type TargetHeight = 'body' | 'head';
 /**
  * Positional: replays and the online input codec store `index` / `index + 1`.
  * Append new techniques only; never reorder or remove.
  */
-export const ATTACK_KINDS: AttackKind[] = ['punch', 'front', 'round', 'side', 'back', 'leadFront', 'leadRound', 'leadSide', 'axe', 'leadAxe', 'hook', 'push', 'twist', 'spinHook', 'tornado', 'jumpBack'];
+export const ATTACK_KINDS: AttackKind[] = ['punch', 'front', 'round', 'side', 'back', 'leadFront', 'leadRound', 'leadSide', 'axe', 'leadAxe', 'hook', 'push', 'twist', 'spinHook', 'tornado', 'jumpBack', 'questionMark', 'switchRound', 'skipCut', 'doubleRound'];
 /** The original eight (Phases 1–15): the default controls and the core drills use only these. */
 export const CORE_KINDS: readonly AttackKind[] = ATTACK_KINDS.slice(0, 8);
 /** Lead-leg technique for a rear-leg kick, where one exists. */

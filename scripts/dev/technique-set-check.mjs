@@ -1,6 +1,6 @@
 // Phase 16A: the Precision technique set on touch (wheel labels, Kick button,
 // the technique that reaches the simulation, classic buttons) and the
-// Technique set setting. Usage: node scripts/dev/technique-set-check.mjs [baseUrl] [outDir]
+// Technique set setting; Rotation (16B) and Combination (16C). Usage: node scripts/dev/technique-set-check.mjs [baseUrl] [outDir]
 import { chromium } from 'playwright';
 
 const base = process.argv[2] ?? 'http://localhost:4173/';
@@ -102,6 +102,61 @@ const moveOf = (p) => p.evaluate(() => window.__dojang.session.world.fighters[0]
   check('Rotation: wheel lists Tornado / Round / S·Hook / J·Back', ['Tornado', 'Round', 'S·Hook', 'J·Back'].every((l) => items.includes(l)), items.join(' '));
   await p.screenshot({ path: `${out}/rotation-wheel.png` });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await ctx.close();
+}
+// Phase 16C: Combination on compact touch. Double tap on the Kick button throws
+// the double roundhouse (one tap: a roundhouse; a second tap as it lands: the
+// second kick); the wheel and the classic buttons follow the set.
+{
+  const { ctx, p } = await open({ techniqueSet: 'combination', selectedKick: 'back' });
+  const label = await p.locator('[data-testid=kick-main] .l').textContent();
+  check('Combination: Kick button shows Double', label === 'Double', label);
+  await p.evaluate(() => {
+    const w = window.__dojang.session.world;
+    w.fighters[0].x = 0;
+    w.fighters[0].z = -0.5;
+    w.fighters[1].x = 0;
+    w.fighters[1].z = 0.55;
+  });
+  const box = await p.locator('[data-testid=kick-main]').boundingBox();
+  const cdp = await ctx.newCDPSession(p);
+  const tap = async (id) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await tap(1);
+  await p.waitForFunction(() => window.__dojang.session.world.fighters[0].attack?.move.id === 'round', null, { timeout: 3000 });
+  check('Combination: one tap throws a roundhouse', true);
+  await p.waitForFunction(() => window.__dojang.session.world.fighters[0].stateTick >= 11, null, { timeout: 3000 });
+  await tap(2);
+  const second = await p
+    .waitForFunction(() => window.__dojang.session.world.fighters[0].attack?.move.id === 'doubleRound', null, { timeout: 3000 })
+    .then(() => true, () => false);
+  check('Combination: a second tap as it lands throws the second kick', second);
+  await p.screenshot({ path: `${out}/combination-double.png` });
+  await p.waitForTimeout(1500);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 3 }] });
+  await p.waitForTimeout(700);
+  const items = await p.$$eval('[data-testid=kick-wheel] .wheel-item .l', (els) => els.map((e) => e.textContent));
+  check('Combination: wheel lists Q·Mark / Round / Switch / Double / Skip', ['Q·Mark', 'Round', 'Switch', 'Double', 'Skip'].every((l) => items.includes(l)), items.join(' '));
+  await p.screenshot({ path: `${out}/combination-wheel.png` });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await ctx.close();
+}
+{
+  const { ctx, p } = await open({ techniqueSet: 'combination', controlScheme: 'classic' });
+  const labels = await p.$$eval('.cluster.classic .tb .l', (els) => els.map((e) => e.textContent));
+  check('Combination: classic buttons show Q·Mark / Round / Switch / Double', ['Q·Mark', 'Round', 'Switch', 'Double'].every((l) => labels.includes(l)), labels.join(' '));
+  const sb = await p.locator('.b-side').boundingBox();
+  const cdp = await ctx.newCDPSession(p);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sb.x + sb.width / 2, y: sb.y + sb.height / 2, id: 1 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await p.waitForTimeout(80);
+  check('Combination: the Side button throws the switch roundhouse', (await moveOf(p)) === 'switchRound');
+  await p.waitForTimeout(150);
+  const st = await p.evaluate(() => window.__dojang.session.world.fighters[0].stance);
+  check('Combination: the switch roundhouse switches stance', st === 'southpaw', st);
+  await p.screenshot({ path: `${out}/combination-classic.png` });
   await ctx.close();
 }
 await b.close();

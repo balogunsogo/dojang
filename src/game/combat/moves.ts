@@ -50,6 +50,8 @@ export interface MoveDef {
    *  - descending: the heel drops onto the target from above (axe kicks)
    *  - lateral: the heel sweeps sideways across the target (hook kick)
    *  - angled: the foot arrives across an unusual line (twisting kick)
+   *  - arcing: the foot rises as a front kick, then arcs over and down onto
+   *    the head as a roundhouse (question-mark kick)
    */
   path?: { kind: StrikePathKind; anchors: Partial<Record<TargetHeight, readonly V3[]>> };
   /** Technique family (presentation, coaching and mastery grouping). */
@@ -62,14 +64,40 @@ export interface MoveDef {
   /**
    * Phase 16B: a short jump, as ticks relative to the start of the active
    * window (takeoff before it, landing after it) and the apex height (m).
+   * Phase 16C: `land` may be negative or zero, for a hop that lands before
+   * the strike (the skipping cut kick's skip, the double roundhouse's scissor).
    * The height is a fixed parabola of the attack tick (see aerialLift), so it
    * is identical in the simulation, rollback, replays and the renderer; the
    * strike point and the fighter's own hurt volumes rise with it.
    */
   aerial?: { takeoff: number; land: number; lift: number };
+  /**
+   * Phase 16C: what the technique looks like early on. Until `revealBefore`
+   * ticks before the active window it reads as `as` (a front kick for the
+   * question-mark kick; null = footwork, no attack yet, for the switch
+   * roundhouse). The animation shows the same thing, and the AI perceives
+   * the tell rather than the move (Fighter.telegraph), so a feint is a feint
+   * for both players.
+   */
+  tell?: { as: AttackKind | null; revealBefore: number };
+  /**
+   * Phase 16C: tick of the attack on which the stance changes (the feet swap
+   * places). The kick is thrown with the rear leg of the new stance, and the
+   * fighter finishes in it.
+   */
+  switchAt?: number;
+  /**
+   * Phase 16C: a second kick that only follows `after`. A lone press throws
+   * `after` (the first kick). A second press from `accept` ticks before the
+   * end of the first kick's active window starts this one, at the earliest on
+   * the first kick's last active tick + 1 and at the latest `latest` ticks
+   * after it. A press earlier than that (mashing) cancels the follow-up for
+   * that kick. Each kick is its own attack, with its own single contact.
+   */
+  followUp?: { after: AttackKind; accept: number; latest: number };
 }
 
-export type StrikePathKind = 'linear' | 'descending' | 'lateral' | 'angled';
+export type StrikePathKind = 'linear' | 'descending' | 'lateral' | 'angled' | 'arcing';
 export type Family = 'punch' | 'front' | 'roundhouse' | 'side' | 'back' | 'axe' | 'hook' | 'push' | 'twist';
 
 /** Closest a curved-path technique's impact is pulled in by the distance latch (m). */
@@ -482,6 +510,123 @@ export const MOVES: Record<AttackKind, MoveDef> = {
     family: 'back',
     aiWeight: 0.2,
     aerial: { takeoff: 7, land: 8, lift: 0.3 },
+  },
+  // ---- Phase 16C: deception, footwork and combinations -------------------
+  questionMark: {
+    id: 'questionMark',
+    name: 'Question-mark kick',
+    korean: 'Mureumpyo chagi',
+    limb: 'rearFoot',
+    // Head startup 17: the feint costs time. It reads as a front kick
+    // (startup 10) until 6 ticks before the active window, so a defender
+    // doesn't see a slow kick to stop-kick until it is too late to.
+    startup: 15,
+    active: 4,
+    recovery: 19,
+    stamina: 14,
+    damage: 12,
+    heights: ['head'],
+    // The knee has risen as for a front kick; the hips have turned over and the
+    // foot comes over the top and down across the head.
+    chamber: [-0.2, 1.8, 0.6],
+    impact: { body: [0.02, 1.52, 0.9], head: [0.02, 1.52, 0.9] },
+    radius: 0.12,
+    hitstun: 22,
+    blockstun: 12,
+    pushback: 1.8,
+    advance: 0.12,
+    turning: false,
+    turnDegrees: 0,
+    cancelAfter: 10,
+    path: { kind: 'arcing', anchors: { head: [[-0.2, 1.8, 0.6], [-0.18, 1.78, 0.72], [0.02, 1.52, 0.9]] } },
+    family: 'roundhouse',
+    aiWeight: 0.5,
+    tell: { as: 'front', revealBefore: 6 },
+  },
+  switchRound: {
+    id: 'switchRound',
+    name: 'Switch roundhouse',
+    korean: 'Bal bakkwo dollyeo chagi',
+    limb: 'rearFoot',
+    // The feet swap on tick 5 (a quick scissor step), the new rear leg kicks.
+    startup: 14,
+    active: 4,
+    recovery: 19,
+    stamina: 13,
+    damage: 12,
+    heights: ['body', 'head'],
+    chamber: [-0.42, 1.0, 0.36],
+    impact: { body: [0.02, 1.12, 1.02], head: [0.02, 1.52, 0.9] },
+    radius: 0.12,
+    hitstun: 22,
+    blockstun: 11,
+    pushback: 2.2,
+    advance: 0.1,
+    turning: false,
+    turnDegrees: 0,
+    cancelAfter: 8,
+    family: 'roundhouse',
+    aiWeight: 0.5,
+    switchAt: 5,
+    tell: { as: null, revealBefore: 9 },
+  },
+  skipCut: {
+    id: 'skipCut',
+    name: 'Skipping cut kick',
+    korean: 'Kkangchung yeop chagi',
+    limb: 'leadFoot',
+    // The rear foot skips up behind the lead foot (0.55 m, in the air), the
+    // lead leg chambers on landing and cuts in.
+    startup: 14,
+    active: 4,
+    recovery: 18,
+    stamina: 12,
+    damage: 9,
+    heights: ['body', 'head'],
+    chamber: [0.06, 0.9, 0.4],
+    impact: { body: [0.0, 1.1, 1.24], head: [0.0, 1.45, 1.1] },
+    radius: 0.11,
+    hitstun: 18,
+    blockstun: 10,
+    pushback: 3.2,
+    advance: 0.55,
+    turning: false,
+    turnDegrees: 0,
+    cancelAfter: 8,
+    family: 'side',
+    aiWeight: 0.15,
+    aerial: { takeoff: 11, land: -4, lift: 0.06 },
+  },
+  doubleRound: {
+    id: 'doubleRound',
+    name: 'Double roundhouse (second kick)',
+    korean: 'Dubal dollyeo chagi',
+    limb: 'rearFoot',
+    // The first kick's foot comes down in front as the other leg scissors up
+    // (stance changes on tick 3), and the new rear leg kicks.
+    startup: 9,
+    active: 4,
+    recovery: 20,
+    stamina: 10,
+    damage: 10,
+    heights: ['body', 'head'],
+    chamber: [-0.42, 1.0, 0.36],
+    impact: { body: [0.02, 1.12, 1.02], head: [0.02, 1.52, 0.9] },
+    radius: 0.12,
+    hitstun: 20,
+    blockstun: 11,
+    pushback: 2.4,
+    advance: 0.3,
+    turning: false,
+    turnDegrees: 0,
+    cancelAfter: 99,
+    family: 'roundhouse',
+    // Never picked on its own: the chance the AI follows its roundhouse with
+    // the second kick is combo × expanded × aiWeight (Black belt ≈ 0.29).
+    aiWeight: 0.6,
+    switchAt: 3,
+    aerial: { takeoff: 8, land: 0, lift: 0.1 },
+    followUp: { after: 'round', accept: 6, latest: 8 },
   },
 };
 
