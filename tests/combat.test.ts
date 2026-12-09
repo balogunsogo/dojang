@@ -41,7 +41,12 @@ describe('frame data', () => {
       expect(m.startup).toBeGreaterThan(0);
       expect(m.active).toBeGreaterThan(0);
       expect(m.recovery).toBeGreaterThan(0);
-      for (const h of m.heights) expect(m.impact[h][2]).toBeGreaterThan(m.chamber[2]);
+      // Straight strikes extend forward from the chamber; a curved path (Phase 16) ends on its impact.
+      for (const h of m.heights) {
+        const anchors = m.path?.anchors[h];
+        if (anchors) expect(anchors[anchors.length - 1]).toEqual(m.impact[h]);
+        else expect(m.impact[h][2]).toBeGreaterThan(m.chamber[2]);
+      }
     }
     // Speed ordering: punch < front < round < side < back.
     const order: AttackKind[] = ['punch', 'front', 'round', 'side', 'back'];
