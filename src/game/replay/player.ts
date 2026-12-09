@@ -15,6 +15,8 @@
  */
 import * as THREE from 'three';
 import type { Fighter } from '../combat/Fighter';
+import { MOVES } from '../combat/moves';
+import type { AttackKind } from '../input/actions';
 import { FighterAnimator } from '../anim/FighterAnimator';
 import { audio } from '../audio/AudioEngine';
 import { TICK_HZ } from '../config';
@@ -435,7 +437,7 @@ function pickSide(clip: ReplayClip, t: number) {
 function cuesFor(e: ReplayClip['events'][number]): Cue[] {
   switch (e.k) {
     case 'attack': {
-      const kind = e.move === 'punch' ? 'punch' : e.move === 'back' || e.move === 'side' ? 'turning' : e.move.startsWith('lead') ? 'leadKick' : 'kick';
+      const kind = e.move === 'punch' ? 'punch' : MOVES[e.move as AttackKind]?.turning || e.move === 'side' ? 'turning' : e.move.startsWith('lead') ? 'leadKick' : 'kick';
       return [{ t: e.t, k: 'attack', who: e.who, kind, strikeIn: e.strikeIn }];
     }
     case 'whiff':

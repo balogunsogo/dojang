@@ -337,6 +337,8 @@ export class ReplayRecorder {
 
   dispose() {
     this.disposed = true;
+    // A set sealed before disposal is released too (callers keep their own reference).
+    this.sealed = null;
     this.cands = [];
     this.chosen = null;
     this.pool = [];
