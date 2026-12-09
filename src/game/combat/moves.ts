@@ -43,7 +43,26 @@ export interface MoveDef {
   turnDegrees: number;
   /** Ticks into recovery after which a successful hit can be chained. */
   cancelAfter: number;
+  /**
+   * Phase 16: a non-linear striking path through the active window, as
+   * anchors in the same local frame (the last anchor is the impact). Moves
+   * without one keep the original chamber → impact sweep, unchanged.
+   *  - descending: the heel drops onto the target from above (axe kicks)
+   *  - lateral: the heel sweeps sideways across the target (hook kick)
+   *  - angled: the foot arrives across an unusual line (twisting kick)
+   */
+  path?: { kind: StrikePathKind; anchors: Partial<Record<TargetHeight, readonly V3[]>> };
+  /** Technique family (presentation, coaching and mastery grouping). */
+  family?: Family;
+  /**
+   * Weight in the AI's tactical choice (1 = as the original eight). New
+   * techniques start below 1 and are never used for stop-kicks or punishes.
+   */
+  aiWeight?: number;
 }
+
+export type StrikePathKind = 'linear' | 'descending' | 'lateral' | 'angled';
+export type Family = 'punch' | 'front' | 'roundhouse' | 'side' | 'back' | 'axe' | 'hook' | 'push' | 'twist';
 
 export const HEAD_DAMAGE_MULT = 1.35;
 /** Extra startup ticks for head-height variants (higher chamber). */
@@ -231,6 +250,146 @@ export const MOVES: Record<AttackKind, MoveDef> = {
     turnDegrees: 0,
     cancelAfter: 8,
   },
+  // ---- Phase 16A: grounded techniques ------------------------------------
+  // Head-only axe and hook kicks: their striking segment crosses the head
+  // first, so a body request is promoted to head (see resolveHeight).
+  axe: {
+    id: 'axe',
+    name: 'Axe kick',
+    korean: 'Naeryeo chagi',
+    limb: 'rearFoot',
+    // Head startup 16 (14 + 2): slower than a head roundhouse (13), faster than a side kick.
+    startup: 14,
+    active: 4,
+    recovery: 22,
+    stamina: 15,
+    damage: 13,
+    heights: ['head'],
+    // Top of the rise, foot above head height in front of the target.
+    chamber: [-0.04, 1.98, 0.86],
+    impact: { body: [-0.04, 1.4, 0.9], head: [-0.04, 1.4, 0.9] },
+    radius: 0.12,
+    hitstun: 24,
+    blockstun: 14,
+    pushback: 1.3,
+    advance: 0.14,
+    turning: false,
+    turnDegrees: 0,
+    cancelAfter: 14,
+    path: { kind: 'descending', anchors: { head: [[-0.04, 1.98, 0.86], [-0.04, 1.76, 0.9], [-0.04, 1.4, 0.9]] } },
+    family: 'axe',
+    aiWeight: 0.5,
+  },
+  leadAxe: {
+    id: 'leadAxe',
+    name: 'Lead-leg axe kick',
+    korean: 'Apbal naeryeo chagi',
+    limb: 'leadFoot',
+    startup: 11,
+    active: 3,
+    recovery: 17,
+    stamina: 11,
+    damage: 9,
+    heights: ['head'],
+    chamber: [0.08, 1.9, 0.9],
+    impact: { body: [0.06, 1.42, 0.94], head: [0.06, 1.42, 0.94] },
+    radius: 0.11,
+    hitstun: 20,
+    blockstun: 11,
+    pushback: 1.0,
+    advance: 0.12,
+    turning: false,
+    turnDegrees: 0,
+    cancelAfter: 10,
+    path: { kind: 'descending', anchors: { head: [[0.08, 1.9, 0.9], [0.07, 1.7, 0.93], [0.06, 1.42, 0.94]] } },
+    family: 'axe',
+    aiWeight: 0.6,
+  },
+  hook: {
+    id: 'hook',
+    name: 'Hook kick',
+    korean: 'Huryeo chagi',
+    limb: 'rearFoot',
+    startup: 14,
+    active: 4,
+    recovery: 20,
+    stamina: 14,
+    damage: 12,
+    heights: ['head'],
+    // Side-kick chamber, extended just past the target on the attacker's left;
+    // the heel then sweeps back to the right across the head.
+    chamber: [0.36, 1.56, 0.96],
+    impact: { body: [-0.22, 1.56, 0.92], head: [-0.22, 1.56, 0.92] },
+    radius: 0.12,
+    hitstun: 22,
+    blockstun: 12,
+    pushback: 1.6,
+    advance: 0.12,
+    turning: false,
+    turnDegrees: 0,
+    cancelAfter: 12,
+    path: { kind: 'lateral', anchors: { head: [[0.36, 1.56, 0.96], [0.12, 1.58, 0.96], [-0.22, 1.56, 0.92]] } },
+    family: 'hook',
+    aiWeight: 0.5,
+  },
+  push: {
+    id: 'push',
+    name: 'Push kick',
+    korean: 'Mireo chagi',
+    limb: 'leadFoot',
+    // A stopper: as fast as a lead front kick, little damage, a big shove.
+    startup: 8,
+    active: 4,
+    recovery: 15,
+    stamina: 8,
+    damage: 4,
+    heights: ['body'],
+    chamber: [0.07, 0.86, 0.42],
+    impact: { body: [0.05, 1.08, 1.06], head: [0.05, 1.08, 1.06] },
+    radius: 0.13,
+    hitstun: 12,
+    blockstun: 10,
+    pushback: 4.6,
+    advance: 0.12,
+    turning: false,
+    turnDegrees: 0,
+    cancelAfter: 8,
+    family: 'push',
+    aiWeight: 0.6,
+  },
+  twist: {
+    id: 'twist',
+    name: 'Twisting kick',
+    korean: 'Bituro chagi',
+    limb: 'rearFoot',
+    startup: 12,
+    active: 4,
+    recovery: 18,
+    stamina: 12,
+    damage: 10,
+    heights: ['body', 'head'],
+    // Knee crosses to the inside (attacker's left); the foot snaps outward
+    // and up into the target, the opposite line to a rear roundhouse.
+    chamber: [0.26, 0.98, 0.44],
+    impact: { body: [-0.02, 1.12, 1.0], head: [-0.02, 1.5, 0.88] },
+    radius: 0.11,
+    hitstun: 20,
+    blockstun: 11,
+    pushback: 1.8,
+    advance: 0.08,
+    turning: false,
+    turnDegrees: 0,
+    cancelAfter: 10,
+    path: {
+      kind: 'angled',
+      anchors: {
+        body: [[0.26, 0.98, 0.44], [0.2, 1.06, 0.8], [-0.02, 1.12, 1.0]],
+        head: [[0.26, 1.38, 0.44], [0.2, 1.46, 0.74], [-0.02, 1.5, 0.88]],
+      },
+    },
+    family: 'twist',
+    aiWeight: 0.5,
+  },
 };
 
 export function moveTotal(m: MoveDef, height: TargetHeight): number {
@@ -242,7 +401,11 @@ export function startupOf(m: MoveDef, height: TargetHeight): number {
 export function staminaCost(m: MoveDef, height: TargetHeight): number {
   return m.stamina + (height === 'head' ? HEAD_STAMINA_EXTRA : 0);
 }
-/** Heights a move can actually target: unsupported head requests fall back to body. */
+/**
+ * Heights a move can actually target: an unsupported request falls back to
+ * the move's first height (body for every original technique; head for the
+ * head-only axe and hook kicks).
+ */
 export function resolveHeight(m: MoveDef, h: TargetHeight): TargetHeight {
-  return m.heights.includes(h) ? h : 'body';
+  return m.heights.includes(h) ? h : m.heights[0];
 }

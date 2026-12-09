@@ -2,9 +2,29 @@
 // touch gestures, gamepad) and the AI produce the same structures, so combat
 // code never knows where an input came from.
 
-export type AttackKind = 'punch' | 'front' | 'round' | 'side' | 'back' | 'leadFront' | 'leadRound' | 'leadSide';
+export type AttackKind =
+  | 'punch'
+  | 'front'
+  | 'round'
+  | 'side'
+  | 'back'
+  | 'leadFront'
+  | 'leadRound'
+  | 'leadSide'
+  // Phase 16A (appended: replays and the online codec store positional indices).
+  | 'axe'
+  | 'leadAxe'
+  | 'hook'
+  | 'push'
+  | 'twist';
 export type TargetHeight = 'body' | 'head';
-export const ATTACK_KINDS: AttackKind[] = ['punch', 'front', 'round', 'side', 'back', 'leadFront', 'leadRound', 'leadSide'];
+/**
+ * Positional: replays and the online input codec store `index` / `index + 1`.
+ * Append new techniques only; never reorder or remove.
+ */
+export const ATTACK_KINDS: AttackKind[] = ['punch', 'front', 'round', 'side', 'back', 'leadFront', 'leadRound', 'leadSide', 'axe', 'leadAxe', 'hook', 'push', 'twist'];
+/** The original eight (Phases 1–15): the default controls and the core drills use only these. */
+export const CORE_KINDS: readonly AttackKind[] = ATTACK_KINDS.slice(0, 8);
 /** Lead-leg technique for a rear-leg kick, where one exists. */
 export const LEAD_OF: Partial<Record<AttackKind, AttackKind>> = { front: 'leadFront', round: 'leadRound', side: 'leadSide' };
 
