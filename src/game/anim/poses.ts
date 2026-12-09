@@ -933,6 +933,295 @@ export function attackKeys(atk: AttackState, outcome: AttackOutcome = 'pending',
         { t: atk.total, pose: pose(STANCE, { yaw: end }) },
       ];
     }
+    // ---- Phase 16C: deception, footwork and combinations ----------------------
+    case 'questionMark': {
+      // Mureumpyo chagi. The tell: the knee comes up the centre line exactly as
+      // a front kick's does. The clue arrives late: where a front kick would
+      // snap out, the knee keeps rising; then the support foot pivots, the hips
+      // turn over and the foot comes over the top and down across the head.
+      const sh = imp[2] - atk.move.impact.head[2];
+      const rv = S - atk.move.tell!.revealBefore;
+      const feint = pose(STANCE, {
+        hips: v(0, 0.89 + j(0.01), 0.04),
+        yaw: -18 + j(4),
+        pitch: -4 + j(2),
+        twist: 6,
+        lLeg: { yaw: -30, pole: dirYaw(-20), point: 0.15 },
+        rLeg: { p: v(-0.07, 0.8 + j(0.03), 0.22), pole: v(0, 0.65, 1), point: 0.75, yaw: -10 },
+        rArm: { p: v(-0.16, 0.1, 0.14) },
+      });
+      const rise = pose(feint, { hips: v(0, 0.9, 0.04), yaw: -14, pitch: -8, rLeg: { p: v(-0.1, 1.1, 0.34), pole: v(0, 0.5, 1), point: 0.8 } });
+      const turn = pose(STANCE, {
+        hips: v(0.02, 0.91, 0.06),
+        yaw: 30,
+        pitch: -10,
+        roll: -18,
+        twist: -12,
+        lLeg: { yaw: 80, pole: dirYaw(70), point: 0.3 },
+        rLeg: { p: v(-0.26, 1.48, 0.44 + sh * 0.5), pole: v(0.3, 0.7, 0.6), point: 0.85, yaw: 0 },
+        rArm: { p: v(-0.22, 0.06, 0.1) },
+      });
+      // Over the top (the path's first anchor), then down across the head.
+      const top = pose(turn, { yaw: 52, roll: -28, rLeg: { p: v(-0.2, 1.72, 0.5 + sh), pole: v(0.5, 0.8, 0.3), point: 0.95 } });
+      const over = pose(top, { yaw: 66, rLeg: { p: v(-0.16, 1.63, 0.74 + sh) } });
+      const extend = pose(top, {
+        hips: v(0.04, 0.92, 0.1),
+        yaw: 78,
+        pitch: -12,
+        roll: -30,
+        twist: -24,
+        lLeg: { yaw: 105, pole: dirYaw(95), point: 0.35 },
+        rLeg: { p: ankleFor(imp, 0.1, 0.02), pole: v(0.7, 0.7, 0), point: 1 },
+        lArm: { p: v(0.18, 0.12, 0.26) },
+        rArm: { p: v(-0.3, -0.05, -0.1), pole: v(-1, -0.5, 0) },
+      });
+      const follow = pose(extend, {
+        yaw: 112,
+        roll: -14,
+        twist: -30,
+        lLeg: { yaw: 136, pole: dirYaw(126) },
+        rLeg: { p: v(0.26, imp[1] - 0.42, imp[2] - 0.3), pole: v(0.6, 0.8, 0), point: 0.9 },
+      });
+      const rechamber = pose(STANCE, {
+        hips: v(0, 0.9, 0.04),
+        yaw: 40,
+        roll: -8,
+        twist: -10,
+        lLeg: { yaw: 55, pole: dirYaw(45), point: 0.2 },
+        rLeg: { p: v(-0.4, 1.0, 0.22), pole: v(0, 0.3, 1), point: 0.8, yaw: 0 },
+      });
+      return [
+        { t: 0, pose: STANCE },
+        { t: s(0.18), pose: load },
+        { t: s(0.42), pose: feint },
+        { t: rv, pose: rise },
+        { t: S - 2.5, pose: turn },
+        { t: a(0), pose: top },
+        { t: a(0.5), pose: over },
+        { t: a(1), pose: extend, ease: 'snap' },
+        ...recover(rechamber, extend, follow),
+      ];
+    }
+    // Stance-switching techniques are authored in the stance they finish in
+    // (the kick is that stance's rear leg); the animator mirrors them by the
+    // final stance throughout (see attackMirror), so the switch is continuous.
+    case 'switchRound': {
+      const sw = atk.move.switchAt!;
+      const pre = mirrorPose(STANCE);
+      // A small dip to spring, then the feet scissor past each other just off the mat.
+      const dip = pose(pre, { hips: v(0, 0.84, -0.02), pitch: 8, lLeg: { point: 0.25 }, rLeg: { point: 0.25 } });
+      const scissor = pose(STANCE, {
+        hips: v(0, 0.88, -0.01),
+        yaw: 0,
+        pitch: 5,
+        twist: 0,
+        lLeg: { p: v(0.11, ANKLE_H + 0.06, 0.0), pole: dirYaw(0), point: 0.5, yaw: 0 },
+        rLeg: { p: v(-0.11, ANKLE_H + 0.06, 0.0), pole: dirYaw(-30), point: 0.5, yaw: -30 },
+        lArm: { p: v(0.13, 0.15, 0.27) },
+        rArm: { p: v(-0.11, 0.15, 0.26) },
+      });
+      // Feet planted in the new stance; the weight drops onto the new lead leg.
+      const plant = pose(load, { hips: v(0.04, 0.83, 0.0), pitch: STANCE.pitch + 4 });
+      const knee = pose(STANCE, {
+        hips: v(0.015, 0.885, 0.03),
+        yaw: -12 + j(4),
+        lLeg: { yaw: 18, pole: dirYaw(12), point: 0.25 },
+        rLeg: { p: v(-0.14, (head ? 0.74 : 0.66) + j(0.02), 0.2), pole: v(0, 0.45, 1), point: 0.65, yaw: -12 },
+        rArm: { p: v(-0.16, 0.1, 0.14) },
+      });
+      const chamber = pose(STANCE, {
+        hips: v(0, 0.9 + j(0.01), 0.04),
+        yaw: 20 + j(6),
+        pitch: -2,
+        roll: -8,
+        twist: -10,
+        lLeg: { yaw: 55, pole: dirYaw(45), point: 0.2 },
+        rLeg: { p: v(-0.4, (head ? 1.08 : 0.92) + j(0.03), 0.22), pole: v(0, 0.3, 1), point: 0.8, yaw: 0 },
+        rArm: { p: v(-0.2, 0.06, 0.1) },
+      });
+      const extend = pose(chamber, {
+        hips: v(0.04, 0.92, 0.1),
+        yaw: 78,
+        pitch: head ? -14 : -8,
+        roll: head ? -30 : -24,
+        twist: -24,
+        lLeg: { yaw: 105, pole: dirYaw(95), point: 0.35 },
+        rLeg: { p: ankleFor(imp, 0.1, 0.0), pole: v(0.7, 0.7, 0), point: 1 },
+        lArm: { p: v(0.18, 0.12, 0.26) },
+        rArm: { p: v(-0.3, -0.05, -0.1), pole: v(-1, -0.5, 0) },
+      });
+      const follow = pose(extend, {
+        yaw: 118,
+        roll: -14,
+        twist: -30,
+        lLeg: { yaw: 140, pole: dirYaw(130) },
+        rLeg: { p: v(0.3, imp[1] - 0.25, imp[2] - 0.3), pole: v(0.6, 0.8, 0), point: 0.9 },
+      });
+      return [
+        { t: 0, pose: pre },
+        { t: sw - 3, pose: dip },
+        { t: sw, pose: scissor, ease: 'linear' },
+        { t: sw + 2, pose: plant },
+        { t: Math.max(sw + 4, s(0.62)), pose: knee },
+        { t: s(0.86), pose: chamber },
+        { t: a(0.5), pose: extend, ease: 'snap' },
+        { t: a(1), pose: extend },
+        ...recover(pose(chamber, { yaw: 40 }), extend, follow),
+      ];
+    }
+    case 'skipCut': {
+      // The rear foot skips up behind the lead foot as the lead knee lifts:
+      // both feet leave the mat for the skip (the root rises by aerialLift and
+      // travels only then). The rear foot lands on its own stance spot
+      // relative to the body, so it never slides, and the cut kick goes in
+      // off that support leg.
+      const air = atk.move.aerial!;
+      const tk = S - air.takeoff;
+      const ld = S + air.land;
+      const gather = pose(STANCE, {
+        hips: v(-0.02, 0.83, -0.03),
+        yaw: -54,
+        pitch: 7,
+        roll: 4,
+        lLeg: { yaw: -40, pole: dirYaw(-30), point: 0.2 },
+        rLeg: { yaw: -95, pole: dirYaw(-85), point: 0.3 },
+      });
+      const takeoff = pose(gather, {
+        hips: v(-0.02, 0.87, -0.02),
+        lLeg: { p: v(0.05, ANKLE_H + 0.04, 0.31), point: 0.75 },
+        rLeg: { p: v(-0.17, ANKLE_H + 0.04, -0.3), point: 0.75 },
+      });
+      const skip = pose(STANCE, {
+        hips: v(-0.03, 0.88, -0.03),
+        yaw: -72,
+        pitch: 2,
+        roll: 6,
+        twist: 10,
+        lLeg: { p: v(0.06, 0.46, 0.3), pole: v(-0.3, 0.6, 1), point: 0.4, yaw: -70 },
+        rLeg: { p: v(-0.17, ANKLE_H + 0.08, -0.3), pole: dirYaw(-100), point: 0.55, yaw: -110 },
+        lArm: { p: v(0.18, 0.12, 0.26) },
+        rArm: { p: v(-0.14, 0.12, 0.24) },
+      });
+      // Landed on the rear foot, lead knee up in the cut-kick chamber.
+      const land = pose(skip, {
+        hips: v(-0.05, 0.84, -0.05),
+        yaw: -82,
+        pitch: 5,
+        roll: 8,
+        lLeg: { p: v(0.05, (head ? 0.82 : 0.72) + j(0.02), 0.24), pole: v(-0.6, 0.6, 0.6), point: 0.25, yaw: -90 },
+        rLeg: { p: v(-0.17, ANKLE_H, -0.3), point: 0, yaw: -120 },
+      });
+      const chamber = pose(land, {
+        hips: v(-0.04, 0.89 + j(0.01), -0.04),
+        yaw: -88 + j(3),
+        pitch: 0,
+        roll: 10,
+        twist: 14,
+        lLeg: { p: v(0.04, (head ? 0.94 : 0.84) + j(0.02), 0.18) },
+        rLeg: { yaw: -140, pole: dirYaw(-130), point: 0.15 },
+        rArm: { p: v(-0.16, 0.12, 0.26) },
+      });
+      const extend = pose(chamber, {
+        hips: v(-0.1, 0.9, -0.02),
+        yaw: -90,
+        roll: head ? 40 : 32,
+        rLeg: { yaw: -160, pole: dirYaw(-140), point: 0.25 },
+        lLeg: { p: ankleFor(imp, 0.04, 0.03), pole: v(-1, 0.15, 0), point: 0.25 },
+        lArm: { p: v(0.1, -0.12, 0.05), pole: v(1, -0.5, 0) },
+      });
+      const follow = pose(extend, { hips: v(-0.08, 0.88, 0.06), roll: 24, lLeg: { p: v(0.02, imp[1] - 0.3, imp[2] - 0.15) } });
+      return [
+        { t: 0, pose: STANCE },
+        { t: Math.max(1, tk - 2), pose: gather },
+        { t: tk, pose: takeoff, ease: 'linear' },
+        { t: (tk + ld) / 2, pose: skip },
+        { t: ld, pose: land, ease: 'linear' },
+        { t: (ld + S) / 2 + 0.5, pose: chamber },
+        { t: a(0.6), pose: extend, ease: 'snap' },
+        { t: a(1), pose: extend },
+        ...recover(chamber, extend, follow),
+      ];
+    }
+    case 'doubleRound': {
+      // The second kick of a double roundhouse (dubal dollyeo chagi). It
+      // starts from the first roundhouse's retraction: that foot comes down in
+      // front while the other leg scissors up off the mat (the root rises and
+      // travels by aerialLift), the hips swivel from one side to the other,
+      // and the new rear leg kicks as the landing foot plants.
+      const air = atk.move.aerial!;
+      const tk = S - air.takeoff;
+      const ld = S + air.land;
+      // The first kick's retraction, in the first stance (mirrored into this one).
+      const first = mirrorPose(
+        pose(STANCE, {
+          hips: v(0, 0.9, 0.04),
+          yaw: 40,
+          pitch: -2,
+          roll: -8,
+          twist: -10,
+          lLeg: { yaw: 55, pole: dirYaw(45), point: 0.2 },
+          rLeg: { p: v(-0.36, 0.86, 0.3), pole: v(0, 0.3, 1), point: 0.8, yaw: 0 },
+          rArm: { p: v(-0.2, 0.06, 0.1) },
+        }),
+      );
+      const push = pose(first, { hips: v(0, 0.89, 0.05), rLeg: { p: v(-0.05, ANKLE_H + 0.04, 0.31), point: 0.8 } });
+      // In the air: the first kicking leg drops, the other knee drives up.
+      const scissor = pose(STANCE, {
+        hips: v(0, 0.9, 0.04),
+        yaw: -12,
+        pitch: 0,
+        roll: 0,
+        twist: 0,
+        lLeg: { p: v(0.14, 0.42, 0.3), pole: v(0.2, 0.5, 1), point: 0.6, yaw: 0 },
+        rLeg: { p: v(-0.14, 0.5, 0.26), pole: v(0, 0.45, 1), point: 0.65, yaw: -12 },
+        lArm: { p: v(0.16, 0.12, 0.26) },
+        rArm: { p: v(-0.16, 0.1, 0.14) },
+      });
+      const reachDown = pose(scissor, {
+        yaw: 10,
+        roll: -4,
+        lLeg: { p: v(0.06, 0.22, 0.31), pole: dirYaw(20), point: 0.45, yaw: 30 },
+        rLeg: { p: v(-0.34, (head ? 1.0 : 0.86) + j(0.02), 0.24), pole: v(0, 0.3, 1), point: 0.75, yaw: 0 },
+      });
+      const chamber = pose(STANCE, {
+        hips: v(0, 0.89 + j(0.01), 0.04),
+        yaw: 22 + j(4),
+        pitch: -2,
+        roll: -8,
+        twist: -10,
+        lLeg: { yaw: 55, pole: dirYaw(45), point: 0.2 },
+        rLeg: { p: v(-0.4, (head ? 1.08 : 0.92) + j(0.02), 0.22), pole: v(0, 0.3, 1), point: 0.8, yaw: 0 },
+        rArm: { p: v(-0.2, 0.06, 0.1) },
+      });
+      const extend = pose(chamber, {
+        hips: v(0.04, 0.92, 0.1),
+        yaw: 78,
+        pitch: head ? -14 : -8,
+        roll: head ? -30 : -24,
+        twist: -24,
+        lLeg: { yaw: 105, pole: dirYaw(95), point: 0.35 },
+        rLeg: { p: ankleFor(imp, 0.1, 0.0), pole: v(0.7, 0.7, 0), point: 1 },
+        lArm: { p: v(0.18, 0.12, 0.26) },
+        rArm: { p: v(-0.3, -0.05, -0.1), pole: v(-1, -0.5, 0) },
+      });
+      const follow = pose(extend, {
+        yaw: 118,
+        roll: -14,
+        twist: -30,
+        lLeg: { yaw: 140, pole: dirYaw(130) },
+        rLeg: { p: v(0.3, imp[1] - 0.25, imp[2] - 0.3), pole: v(0.6, 0.8, 0), point: 0.9 },
+      });
+      return [
+        { t: 0, pose: first },
+        { t: tk, pose: push },
+        { t: (tk + ld) / 2, pose: scissor },
+        { t: ld - 1, pose: reachDown },
+        { t: ld, pose: chamber, ease: 'linear' },
+        { t: a(0.5), pose: extend, ease: 'snap' },
+        { t: a(1), pose: extend },
+        ...recover(pose(chamber, { yaw: 40 }), extend, follow),
+      ];
+    }
     case 'back': {
       // Spin clockwise (seen from above), kick straight back, finish the turn.
       const turn = pose(STANCE, {

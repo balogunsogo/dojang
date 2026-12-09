@@ -36,6 +36,12 @@ export async function runPoseLab(root: HTMLElement) {
     { kind: 'tornado', height: 'body' },
     { kind: 'tornado', height: 'head' },
     { kind: 'jumpBack', height: 'body' },
+    { kind: 'questionMark', height: 'head' },
+    { kind: 'switchRound', height: 'body' },
+    { kind: 'switchRound', height: 'head' },
+    { kind: 'skipCut', height: 'body' },
+    { kind: 'doubleRound', height: 'body' },
+    { kind: 'doubleRound', height: 'head' },
   ].filter((r) => !only || only.split(',').includes(`${r.kind}${r.height === 'head' ? '-head' : ''}`)) as { kind: AttackKind; height: TargetHeight }[];
   const cols = ['stance', 's0.5', 'chamber', 'a0', 'impact', 'r0.4', 'r0.8'];
   const cellW = Math.floor(W / cols.length);
@@ -117,9 +123,24 @@ export async function runPoseLab(root: HTMLElement) {
     const R = atk.total - S - A;
     const air = atk.move.aerial;
     // Aerial rows: the takeoff and landing ticks replace "chamber" and "r0.4".
-    const times = air
+    let times = air
       ? [0, S * 0.5, S - air.takeoff, S, S + A * 0.7, S + air.land, S + A + R * 0.8]
       : [0, S * 0.5, S * 0.85, S, S + A * 0.7, S + A + R * 0.4, S + A + R * 0.8];
+    let names = air ? ['stance', 's0.5', 'takeoff', 'a0', 'impact', 'landing', 'r0.8'] : cols;
+    // Phase 16C: columns on each technique's own beats.
+    const m = atk.move;
+    if (m.tell?.as) {
+      times = [0, S * 0.42, S - m.tell.revealBefore, S, S + A * 0.7, S + A + R * 0.4, S + A + R * 0.8];
+      names = ['stance', 'feint', 'reveal', 'a0', 'impact', 'r0.4', 'r0.8'];
+    } else if (m.switchAt !== undefined && !air) {
+      times = [0, m.switchAt, m.switchAt + 2, S * 0.86, S + A * 0.7, S + A + R * 0.4, S + A + R * 0.8];
+      names = ['start', 'switch', 'plant', 'chamber', 'impact', 'r0.4', 'r0.8'];
+    } else if (air && air.land <= 0) {
+      const t0 = S - air.takeoff;
+      const t1 = S + air.land;
+      times = [0, t0, (t0 + t1) / 2, t1, S + A * 0.7, S + A + R * 0.4, S + A + R * 0.8];
+      names = [m.followUp ? 'from 1st kick' : 'stance', 'takeoff', 'in the air', 'landing', 'impact', 'r0.4', 'r0.8'];
+    }
     const keys = attackKeys(atk);
     times.forEach((t, c) => {
       const p = sampleKeys(keys, t);
@@ -129,7 +150,7 @@ export async function runPoseLab(root: HTMLElement) {
       drawCell(ri + 1, c);
     });
     animA.overrideLift = 0;
-    texts.push(`<div style="position:absolute;left:4px;top:${(ri + 1) * cellH + 4}px">${atk.move.name} (${row.height}) — ${(air ? ['stance', 's0.5', 'takeoff', 'a0', 'impact', 'landing', 'r0.8'] : cols).join(' | ')}</div>`);
+    texts.push(`<div style="position:absolute;left:4px;top:${(ri + 1) * cellH + 4}px">${atk.move.name} (${row.height}) — ${names.join(' | ')}</div>`);
   });
   label.innerHTML = texts.join('');
   (window as unknown as { __labReady: boolean }).__labReady = true;
