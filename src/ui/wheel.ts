@@ -85,6 +85,10 @@ export const KICK_LABEL: Record<Exclude<AttackKind, 'punch'>, [string, string]> 
   spinHook: ['S·Hook', 'Dwi huryeo'],
   tornado: ['Tornado', 'Dolgae'],
   jumpBack: ['J·Back', 'Twieo dwi'],
+  questionMark: ['Q·Mark', 'Mureumpyo'],
+  switchRound: ['Switch', 'Bakkwo dollyeo'],
+  skipCut: ['Skip', 'cut kick'],
+  doubleRound: ['Double', 'Dubal dollyeo'],
 };
 
 /** The label pair for a slot under a technique set. */

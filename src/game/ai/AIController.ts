@@ -150,11 +150,16 @@ const HISTORY = 48;
 // The original eight (reactions, punishes and the base tactical pool) and the
 // Phase 16 techniques, which the tactical layer only considers per profile.
 const CORE_MOVES = CORE_KINDS.map((k) => MOVES[k]);
-const EXPANDED_MOVES = ATTACK_KINDS.slice(CORE_KINDS.length).map((k) => MOVES[k]);
+// A follow-up (the double roundhouse's second kick) is never a standalone choice: see `doubleAt`.
+const EXPANDED_MOVES = ATTACK_KINDS.slice(CORE_KINDS.length)
+  .map((k) => MOVES[k])
+  .filter((m) => !m.followUp);
 
 /** Reach of a technique measured from the attacker's centre (m). */
 export function reachOf(m: MoveDef, h: TargetHeight = 'body'): number {
-  return m.impact[h][2] + m.radius + 0.2;
+  // A skip that lands before the strike (skipping cut kick) carries its travel into range.
+  const skip = m.aerial && m.aerial.land < 0 ? m.advance : 0;
+  return m.impact[h][2] + m.radius + 0.2 + skip;
 }
 
 /**
@@ -187,6 +192,8 @@ export class AIController {
   readonly usage: Partial<Record<AttackKind, number>> = {};
   private recent: AttackKind[] = [];
   private queued: { kind: AttackKind; height: TargetHeight; at: number } | null = null;
+  /** Phase 16C: planned double roundhouse (second press on this tick of the first kick, hit or not). */
+  private doubleAt: { height: TargetHeight; at: number; serial: number } | null = null;
   private favourite: AttackKind;
   /** Perceived opponent attack rhythm (ticks between techniques, EMA). */
   private lastOppAttack = -1;
@@ -226,8 +233,10 @@ export class AIController {
     s.z = opp.z;
     s.state = opp.state;
     s.phase = opp.attackPhase;
-    s.move = opp.attack?.move.id ?? null;
-    s.height = opp.attack?.height ?? 'body';
+    // What the technique looks like (a feint reads as its tell until the reveal).
+    s.move = opp.telegraph;
+    const real = opp.attack?.move.id ?? null;
+    s.height = s.move !== null && s.move !== real ? MOVES[s.move].heights[0] : (opp.attack?.height ?? 'body');
     s.stateTick = opp.stateTick;
     s.serial = opp.attackSerial;
     s.stamina = opp.stamina;
@@ -269,6 +278,18 @@ export class AIController {
     const ux = dx / dist;
     const uz = dz / dist;
 
+    // Double roundhouse: the second press, on the first kick's last active tick + 1.
+    const dbl = this.doubleAt;
+    if (dbl && self.state === 'attack' && self.attackSerial === dbl.serial && self.attack?.move.id === 'round') {
+      if (self.stateTick >= dbl.at) {
+        it.attack = 'doubleRound';
+        it.height = dbl.height;
+        this.doubleAt = null;
+        this.queued = null;
+        this.stats.combos++;
+        return it;
+      }
+    } else if (dbl && self.attackSerial !== dbl.serial - 1) this.doubleAt = null;
     // Combination follow-ups (pressed into the cancel window after a landed hit).
     if (this.queued && self.state === 'attack' && self.attack?.hasHit && !self.attack.blocked) {
       if (self.stateTick >= this.queued.at) {
@@ -375,6 +396,13 @@ export class AIController {
     this.stats.attacks++;
     this.recent.push(move.id);
     if (this.recent.length > 3) this.recent.shift();
+    // Phase 16C: sometimes a rear roundhouse is the first kick of a double.
+    const dr = MOVES.doubleRound;
+    if (move.id === 'round' && this.profile.expanded && this.rng() < this.profile.combo * this.profile.expanded * (dr.aiWeight ?? 0)) {
+      // The attack starts on the next tick with the next serial.
+      this.doubleAt = { height: this.rng() < 0.5 ? 'head' : 'body', at: startupOf(move, height) + move.active, serial: self.attackSerial + 1 };
+      return it;
+    }
     // Plan a combination: lead-leg probe into a rear-leg technique.
     if (this.rng() < this.profile.combo && move.cancelAfter < 20) {
       const follow: AttackKind = move.limb === 'leadFoot' ? (this.rng() < 0.6 ? 'round' : 'back') : 'leadRound';

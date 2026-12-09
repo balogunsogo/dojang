@@ -77,7 +77,8 @@ export function scoreHit(h: HitInfo): Omit<Candidate, 'tick'> {
   if (h.combo) {
     score += 10;
     if (kind === 'body' || kind === 'points') kind = 'combo';
-    label = `Combination · ${moveName(h.combo)} → ${name}`;
+    // Phase 16C: the second kick of a double roundhouse names the pair, not a fake single impact.
+    label = h.move === 'doubleRound' && h.combo === 'round' ? `Double roundhouse${h.zone === 'head' ? ' · Head kick' : ''}` : `Combination · ${moveName(h.combo)} → ${name}`;
   }
   return { score, kind, label, by: h.attacker, move: h.move };
 }

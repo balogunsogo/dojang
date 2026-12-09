@@ -38,11 +38,15 @@ const NAME: Record<AttackKind, string> = {
   spinHook: 'Spinning hook kick',
   tornado: 'Tornado kick',
   jumpBack: 'Jumping back kick',
+  questionMark: 'Question-mark kick',
+  switchRound: 'Switch roundhouse',
+  skipCut: 'Skipping cut kick',
+  doubleRound: 'Double roundhouse',
 };
 // Bindings are per kick slot; the active technique set says which technique a slot throws.
 const WHEEL: Record<Slot, string> = { front: 'Front', round: 'Round', side: 'Side', back: 'Back', leadFront: 'Front', leadRound: 'Round', leadSide: 'Side' };
 /** Touch labels of the Phase 16 techniques (as on the wheel and classic buttons). */
-const SHORT: Partial<Record<AttackKind, string>> = { axe: 'Axe', leadAxe: 'L·Axe', hook: 'Hook', push: 'Push', twist: 'Twist', spinHook: 'S·Hook', tornado: 'Tornado', jumpBack: 'J·Back' };
+const SHORT: Partial<Record<AttackKind, string>> = { axe: 'Axe', leadAxe: 'L·Axe', hook: 'Hook', push: 'Push', twist: 'Twist', spinHook: 'S·Hook', tornado: 'Tornado', jumpBack: 'J·Back', questionMark: 'Q·Mark', switchRound: 'Switch', skipCut: 'Skip', doubleRound: 'Double' };
 const KEY: Record<Slot | 'punch', string> = { punch: 'J', front: 'K', round: 'L', side: 'U', back: 'I', leadFront: 'F + K', leadRound: 'F + L', leadSide: 'F + U' };
 const PAD: Record<Slot | 'punch', PadButton | string> = { punch: 'X', front: 'A', round: 'B', side: 'Y', back: 'RB', leadFront: 'D-pad ↑', leadRound: 'D-pad →', leadSide: 'D-pad ←' };
 const pad = (b: PadButton | string) => (b.startsWith('D-pad') ? b : padLabel(b as PadButton));
@@ -57,6 +61,12 @@ const isKind = (a: CoachAction): a is AttackKind => !NON_KINDS.has(a);
 const setFor = (k: AttackKind) => Object.values(TECHNIQUE_SETS).find((s) => Object.values(s.slots).includes(k))?.name ?? 'Core';
 
 export function how(action: CoachAction, scheme: InputScheme): string {
+  const once = performOnce(action, scheme);
+  // The double roundhouse is two presses of the same control (MoveDef.followUp).
+  return action === 'doubleRound' && !once.startsWith('switch the technique set') ? `${once}, then again as the first kick lands` : once;
+}
+
+function performOnce(action: CoachAction, scheme: InputScheme): string {
   // A technique is performed through the slot that throws it in the active set.
   let a: Exclude<CoachAction, AttackKind> | Slot | 'punch';
   let label = '';
@@ -354,11 +364,20 @@ export class Coach {
       this.offer({ id: `basic-${missing}`, tone: 'info', text: `Not landed yet: ${technique(missing, s)}.` });
       return;
     }
-    const steps: CoachTip[] = [
-      { id: 'p-lead', tone: 'info', text: `Lead-leg kicks are faster and shorter: try the ${technique('leadRound', s)}.` },
-      { id: 'p-head', tone: 'info', text: `Head kicks score more in Competitive: ${how('head', s)}.` },
-      { id: 'p-guard', tone: 'info', text: `Defend between techniques: ${how('guard', s)}. Switch stance with ${how('switch', s)}.` },
-    ];
+    const steps: CoachTip[] =
+      activeTechniqueSet() === 'combination'
+        ? [
+            // Phase 16C guide: one tip per technique of the Combination set.
+            { id: 'p-qmark', tone: 'info', text: `${technique('questionMark', s)}: sell the front kick, then turn the hips over late and bring the foot down on the head.` },
+            { id: 'p-double', tone: 'info', text: `Double roundhouse: ${how('doubleRound', s)}. Each kick is its own hit; mash and you only get one.` },
+            { id: 'p-skip', tone: 'info', text: `${technique('skipCut', s)} covers distance: start a step further out than a cut kick.` },
+            { id: 'p-switch', tone: 'info', text: `${technique('switchRound', s)}: the feet swap first, then the new rear leg kicks. You finish in the other stance.` },
+          ]
+        : [
+            { id: 'p-lead', tone: 'info', text: `Lead-leg kicks are faster and shorter: try the ${technique('leadRound', s)}.` },
+            { id: 'p-head', tone: 'info', text: `Head kicks score more in Competitive: ${how('head', s)}.` },
+            { id: 'p-guard', tone: 'info', text: `Defend between techniques: ${how('guard', s)}. Switch stance with ${how('switch', s)}.` },
+          ];
     if (missing) return;
     const tip = steps[this.nudge];
     if (tip) {
