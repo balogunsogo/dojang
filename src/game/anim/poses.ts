@@ -491,6 +491,204 @@ export function attackKeys(atk: AttackState, outcome: AttackOutcome = 'pending',
         ...recover(chamber, extend, follow),
       ];
     }
+    // ---- Phase 16A techniques ------------------------------------------------
+    // The path moves (axe, lead axe, hook, twist) key the active window at the
+    // first, middle and last anchor of their striking path (moves.ts), so the
+    // foot the player sees is the foot the simulation sweeps.
+    case 'axe': {
+      // Naeryeo chagi: the straight rear leg rises high in front of the body
+      // (a slight outside-in arc), then the heel is driven straight down.
+      const rise = pose(STANCE, {
+        hips: v(0.01, 0.9 + j(0.01), 0.02),
+        yaw: -20 + j(4),
+        pitch: -6 + j(2),
+        twist: 4,
+        lLeg: { yaw: -25, pole: dirYaw(-20), point: 0.2 },
+        rLeg: { p: v(-0.14, 1.02 + j(0.03), 0.36), pole: v(0, 0.2, 1), point: 0.85, yaw: -10 },
+        rArm: { p: v(-0.18, 0.08, 0.12) },
+      });
+      // Top of the arc: leg near vertical, upper body leaning back to let it rise.
+      const top = pose(rise, {
+        hips: v(0, 0.93, -0.03),
+        pitch: -18,
+        lLeg: { point: 0.4 },
+        rLeg: { p: v(-0.04, 1.74, 0.62), pole: v(0, 0.3, 1), point: 0.55 },
+        lArm: { p: v(0.15, 0.17, 0.3) },
+      });
+      const drop = pose(top, { pitch: -6, rLeg: { p: v(-0.04, 1.6, 0.82) } });
+      // Heel arrives: hips sink, body folds forward over the kick.
+      const extend = pose(top, {
+        hips: v(0, 0.9, 0.08),
+        pitch: 8,
+        rLeg: { p: ankleFor(imp, 0.04, -0.03), pole: v(0, 0.5, 1), point: 0.3 },
+        rArm: { p: v(-0.2, 0.04, 0.06), pole: v(-0.8, -1, 0) },
+      });
+      // Missed: the leg keeps falling and lands forward.
+      const follow = pose(extend, { pitch: 14, hips: v(0, 0.86, 0.14), rLeg: { p: v(-0.06, 0.55, imp[2] - 0.1), point: 0.4 } });
+      const chamber = pose(STANCE, { hips: v(0, 0.88, 0.04), yaw: -18, pitch: 2, rLeg: { p: v(-0.08, 0.62, 0.24), pole: v(0, 0.6, 1), point: 0.6, yaw: -10 } });
+      return [
+        { t: 0, pose: STANCE },
+        { t: s(0.25), pose: load },
+        { t: s(0.62), pose: rise },
+        { t: a(0), pose: top },
+        { t: a(0.5), pose: drop, ease: 'snap' },
+        { t: a(1), pose: extend },
+        ...recover(chamber, extend, follow),
+      ];
+    }
+    case 'leadAxe': {
+      // Apbal naeryeo chagi: weight rocks back onto the rear leg and the lead
+      // leg lifts straight up the centre line; quicker, shorter drop.
+      const rise = pose(STANCE, {
+        hips: v(-0.04, 0.89 + j(0.01), -0.07),
+        yaw: -34 + j(4),
+        pitch: -6 + j(2),
+        rLeg: { yaw: -62, pole: dirYaw(-52), point: 0.15 },
+        lLeg: { p: v(0.08, 0.96 + j(0.03), 0.5), pole: v(0, 0.2, 1), point: 0.85, yaw: -10 },
+        lArm: { p: v(0.18, 0.08, 0.2) },
+      });
+      const top = pose(rise, {
+        hips: v(-0.05, 0.92, -0.1),
+        pitch: -16,
+        rLeg: { point: 0.3 },
+        lLeg: { p: v(0.08, 1.66, 0.68), pole: v(0, 0.3, 1), point: 0.55 },
+        rArm: { p: v(-0.08, 0.2, 0.24) },
+      });
+      const drop = pose(top, { pitch: -5, lLeg: { p: v(0.07, 1.54, 0.86) } });
+      const extend = pose(top, {
+        hips: v(-0.03, 0.89, -0.01),
+        pitch: 6,
+        lLeg: { p: ankleFor(imp, 0.04, -0.03), pole: v(0, 0.5, 1), point: 0.3 },
+        lArm: { p: v(0.22, 0.02, 0.04), pole: v(0.8, -1, 0) },
+      });
+      const follow = pose(extend, { pitch: 12, hips: v(-0.01, 0.86, 0.05), lLeg: { p: v(0.07, 0.5, imp[2] - 0.08), point: 0.4 } });
+      const chamber = pose(STANCE, { hips: v(-0.03, 0.88, -0.04), yaw: -30, pitch: 0, lLeg: { p: v(0.06, 0.56, 0.36), pole: v(0, 0.5, 1), point: 0.6, yaw: -10 } });
+      return [
+        { t: 0, pose: STANCE },
+        { t: s(0.28), pose: loadRear },
+        { t: s(0.66), pose: rise },
+        { t: a(0), pose: top },
+        { t: a(0.5), pose: drop, ease: 'snap' },
+        { t: a(1), pose: extend },
+        ...recover(chamber, extend, follow),
+      ];
+    }
+    case 'hook': {
+      // Huryeo chagi: side-kick chamber, the leg extends just past the
+      // target's far side, then the knee bends and the heel hooks back
+      // across the head.
+      const pivot = pose(STANCE, {
+        yaw: 32,
+        hips: v(0.02, 0.86, 0.0),
+        lLeg: { yaw: 72, pole: dirYaw(62), point: 0.2 },
+        rLeg: { p: v(-0.1, 0.32, -0.04), pole: v(0, 0.6, 1), point: 0.3 },
+      });
+      const chamber = pose(STANCE, {
+        hips: v(0.03, 0.9 + j(0.01), 0.0),
+        yaw: 74 + j(4),
+        roll: -16 + j(3),
+        twist: -18,
+        lLeg: { yaw: 122, pole: dirYaw(112), point: 0.15 },
+        rLeg: { p: v(0.06, 1.08 + j(0.03), 0.08), pole: v(0.7, 0.55, 0.45), point: 0.2, yaw: 90 },
+        lArm: { p: v(0.18, 0.12, 0.26) },
+        rArm: { p: v(-0.04, 0.2, 0.2) },
+      });
+      // Leg out past the far side of the head (first anchor).
+      const reach = pose(chamber, {
+        hips: v(0.1, 0.92, 0.1),
+        yaw: 86,
+        roll: -42,
+        lLeg: { p: v(0.08, ANKLE_H, 0.22), yaw: 150, pole: dirYaw(130), point: 0.25 },
+        rLeg: { p: v(0.32, 1.5, 0.86), pole: v(1, 0.2, 0.1), point: 0.3 },
+        rArm: { p: v(-0.1, -0.12, 0.05), pole: v(-1, -0.5, 0) },
+      });
+      const sweep = pose(reach, { yaw: 92, rLeg: { p: v(0.1, 1.53, 0.86), pole: v(0.8, 0.5, 0.3) } });
+      // Heel hooked through: knee bent, hips still turning over.
+      const extend = pose(reach, {
+        yaw: 98,
+        roll: -36,
+        rLeg: { p: ankleFor(imp, 0.1, 0.04), pole: v(0.5, 0.7, 0.5), point: 0.2 },
+      });
+      const follow = pose(extend, { yaw: 108, roll: -24, rLeg: { p: v(-0.3, imp[1] - 0.32, imp[2] - 0.34), pole: v(0.3, 0.6, 0.7) } });
+      return [
+        { t: 0, pose: STANCE },
+        { t: s(0.32), pose: pivot },
+        { t: s(0.72), pose: chamber },
+        { t: a(0), pose: reach, ease: 'snap' },
+        { t: a(0.5), pose: sweep },
+        { t: a(1), pose: extend, ease: 'snap' },
+        ...recover(chamber, extend, follow),
+      ];
+    }
+    case 'push': {
+      // Mireo chagi: the lead knee comes up square, the foot flexes, and the
+      // sole is driven straight through the body with the hips behind it.
+      const chamber = pose(STANCE, {
+        hips: v(-0.03, 0.88 + j(0.01), -0.06),
+        yaw: -30 + j(4),
+        pitch: -2 + j(2),
+        rLeg: { yaw: -58, pole: dirYaw(-50), point: 0.15 },
+        lLeg: { p: v(0.07, 0.62 + j(0.02), 0.32), pole: v(0, 0.6, 1), point: 0.1, yaw: -10 },
+        lArm: { p: v(0.18, 0.1, 0.22) },
+      });
+      const extend = pose(chamber, {
+        hips: v(-0.02, 0.89, 0.12),
+        yaw: -28,
+        pitch: -12,
+        rLeg: { point: 0.4 },
+        lLeg: { p: ankleFor(imp, 0.15, 0.05), pole: v(0, 1, 0.4), point: 0.05 },
+        lArm: { p: v(0.2, 0.04, 0.06), pole: v(0.8, -1, 0) },
+        rArm: { p: v(-0.06, 0.2, 0.22) },
+      });
+      // Missed: the push over-extends and the lead foot lands well forward.
+      const follow = pose(extend, { pitch: 4, hips: v(0, 0.86, 0.2), lLeg: { p: v(0.06, 0.42, imp[2] - 0.05), pole: v(0, 0.5, 1), point: 0.3 } });
+      return [
+        { t: 0, pose: STANCE },
+        { t: s(0.3), pose: loadRear },
+        { t: s(0.75), pose: chamber },
+        { t: a(0.5), pose: extend, ease: 'snap' },
+        { t: a(1), pose: extend },
+        ...recover(chamber, extend, follow),
+      ];
+    }
+    case 'twist': {
+      // Bituro chagi: the rear knee comes up across to the inside line, then
+      // the hip turns in and the foot snaps outward on an angle, the
+      // opposite rotation to a roundhouse.
+      const chamber = pose(STANCE, {
+        hips: v(0, 0.89 + j(0.01), 0.03),
+        yaw: -14 + j(4),
+        pitch: -3 + j(2),
+        roll: -4,
+        twist: 6,
+        lLeg: { yaw: -30, pole: dirYaw(-24), point: 0.2 },
+        rLeg: { p: v(0.14, (head ? 0.86 : 0.72) + j(0.03), 0.2), pole: v(0.5, 0.5, 0.8), point: 0.6, yaw: 20 },
+        rArm: { p: v(-0.18, 0.1, 0.14) },
+      });
+      const cross = pose(chamber, { rLeg: { p: v(0.24, head ? 1.26 : 0.88, 0.34), pole: v(0.5, 0.5, 0.8), point: 0.7 } });
+      const open = pose(cross, { yaw: -24, roll: -9, rLeg: { p: v(0.18, head ? 1.38 : 0.96, 0.64), pole: v(0, 0.6, 0.8), point: 0.8 } });
+      const extend = pose(cross, {
+        hips: v(-0.02, 0.91, 0.1),
+        yaw: -36,
+        pitch: head ? -12 : -8,
+        roll: head ? -18 : -13,
+        twist: 14,
+        lLeg: { yaw: -64, pole: dirYaw(-54), point: 0.32 },
+        rLeg: { p: ankleFor(imp, 0.1, 0.02), pole: v(-0.5, 0.7, 0.5), point: 0.9 },
+        lArm: { p: v(0.2, 0.14, 0.26) },
+        rArm: { p: v(-0.26, 0.0, 0.0), pole: v(-1, -0.5, 0) },
+      });
+      const follow = pose(extend, { yaw: -50, roll: -8, rLeg: { p: v(-0.22, imp[1] - 0.3, imp[2] - 0.26), pole: v(-0.6, 0.6, 0.5) } });
+      return [
+        { t: 0, pose: STANCE },
+        { t: s(0.25), pose: load },
+        { t: s(0.72), pose: chamber },
+        { t: a(0), pose: cross },
+        { t: a(0.5), pose: open, ease: 'snap' },
+        { t: a(1), pose: extend },
+        ...recover(chamber, extend, follow),
+      ];
+    }
     case 'back': {
       // Spin clockwise (seen from above), kick straight back, finish the turn.
       const turn = pose(STANCE, {

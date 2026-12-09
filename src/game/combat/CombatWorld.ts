@@ -257,7 +257,8 @@ export class CombatWorld {
     // Side the technique arrives from, as seen by the defender (presentation only):
     // an orthodox rear-leg roundhouse sweeps in from the attacker's right,
     // which is the defender's left.
-    const side = move.id === 'round' ? att.mirror : move.id === 'leadRound' ? -att.mirror : 0;
+    // Hook and twisting kicks sweep in from the attacker's left, as a lead roundhouse does.
+    const side = move.id === 'round' ? att.mirror : move.id === 'leadRound' || move.id === 'hook' || move.id === 'twist' ? -att.mirror : 0;
     const react = (heavy: boolean) => ({ zone, heavy, fromYaw: att.yaw, kind: move.id, side });
     const blocking = def.isGuarding && inGuardArc(def.yaw, def.x, def.z, att.x, att.z);
     if (blocking) {

@@ -2,7 +2,7 @@ import type { CombatWorld } from '../combat/CombatWorld';
 import type { AttackPhase, Fighter, FighterStateName } from '../combat/Fighter';
 import { MOVES, type MoveDef, moveTotal, staminaCost, startupOf } from '../combat/moves';
 import { ARENA_HALF, TICK_HZ } from '../config';
-import { type AttackKind, emptyIntent, type FighterIntent, type TargetHeight } from '../input/actions';
+import { ATTACK_KINDS, type AttackKind, CORE_KINDS, emptyIntent, type FighterIntent, type TargetHeight } from '../input/actions';
 import { clamp, createRng, type Rng } from '../math';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -53,6 +53,12 @@ export interface AIProfile {
    * startup) cannot be blocked on reaction alone at human reaction times.
    */
   anticipate: number;
+  /**
+   * Phase 16 techniques (0..1): how readily the tactical layer considers
+   * them, on top of each move's aiWeight. 0 or absent = original eight only.
+   * They never enter reaction punishes or stop-kicks.
+   */
+  expanded?: number;
 }
 
 export const AI_PROFILES: Record<Difficulty, AIProfile> = {
@@ -99,6 +105,7 @@ export const AI_PROFILES: Record<Difficulty, AIProfile> = {
     range: 1.15,
     leadLeg: 0.55,
     anticipate: 0.5,
+    expanded: 0.5,
   },
   hard: {
     label: 'Black belt',
@@ -121,6 +128,7 @@ export const AI_PROFILES: Record<Difficulty, AIProfile> = {
     range: 1.2,
     leadLeg: 0.8,
     anticipate: 0.7,
+    expanded: 0.8,
   },
 };
 
@@ -139,7 +147,10 @@ interface Seen {
 }
 
 const HISTORY = 48;
-const ALL_MOVES = Object.values(MOVES);
+// The original eight (reactions, punishes and the base tactical pool) and the
+// Phase 16 techniques, which the tactical layer only considers per profile.
+const CORE_MOVES = CORE_KINDS.map((k) => MOVES[k]);
+const EXPANDED_MOVES = ATTACK_KINDS.slice(CORE_KINDS.length).map((k) => MOVES[k]);
 
 /** Reach of a technique measured from the attacker's centre (m). */
 export function reachOf(m: MoveDef, h: TargetHeight = 'body'): number {
@@ -377,7 +388,7 @@ export class AIController {
   /** Fastest technique that reaches `dist` and becomes active within `ticks`. */
   private fastestInRange(self: Fighter, dist: number, ticks: number): MoveDef | null {
     let best: MoveDef | null = null;
-    for (const m of ALL_MOVES) {
+    for (const m of CORE_MOVES) {
       if (m.id === 'back' || m.id === 'punch') continue;
       if (m.limb === 'leadFoot' && this.profile.leadLeg < 0.3) continue;
       if (dist > reachOf(m) || dist < m.chamber[2] + 0.35) continue;
@@ -390,7 +401,7 @@ export class AIController {
 
   private bestPunish(self: Fighter, dist: number, ticksLeft: number): MoveDef | null {
     let best: MoveDef | null = null;
-    for (const m of ALL_MOVES) {
+    for (const m of CORE_MOVES) {
       if (dist > reachOf(m) || dist < m.chamber[2] + 0.3) continue;
       if (m.startup + 1 >= ticksLeft) continue;
       if (self.stamina < staminaCost(m, 'body')) continue;
@@ -429,7 +440,10 @@ export class AIController {
     // ---- Attack options ----
     const opts: { move: MoveDef; height: TargetHeight; u: number }[] = [];
     if (self.stamina > p.staminaReserve * (1 - Math.max(0, pressure)) || r() < p.mistake) {
-      for (const m of ALL_MOVES) {
+      const pool = p.expanded ? [...CORE_MOVES, ...EXPANDED_MOVES] : CORE_MOVES;
+      for (const m of pool) {
+        // Opt-in techniques: scale their pick probability by aiWeight × expanded.
+        const bias = m.aiWeight !== undefined ? Math.max(0.05, p.noise) * Math.log(Math.max(1e-3, m.aiWeight * (p.expanded ?? 0))) : 0;
         for (const h of m.heights) {
           const reach = reachOf(m, h);
           const minD = m.chamber[2] + 0.35;
@@ -452,7 +466,7 @@ export class AIController {
           }
           if (this.recent.includes(m.id)) u -= 0.35 * (1 - p.habit);
           if (m.id === this.favourite) u += 1.2 * p.habit;
-          u += p.aggression;
+          u += p.aggression + bias;
           opts.push({ move: m, height: h, u });
         }
       }

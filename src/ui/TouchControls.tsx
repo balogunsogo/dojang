@@ -1,7 +1,7 @@
 import { type PointerEvent as RPointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { InputManager } from '../game/input/InputManager';
 import { useGameStore } from '../store/useGameStore';
-import { KICK_LABEL, pickWheel, WHEEL_HEAD_RADIUS, WHEEL_ITEMS, WHEEL_LEAD_EDGE, WHEEL_LEAD_RADIUS, WHEEL_RADIUS, type WheelKick, type WheelPick } from './wheel';
+import { pickWheel, slotLabel, WHEEL_HEAD_RADIUS, WHEEL_ITEMS, WHEEL_LEAD_EDGE, WHEEL_LEAD_RADIUS, WHEEL_RADIUS, type WheelKick, type WheelPick } from './wheel';
 
 // Hold time before the wheel opens without sliding. Sliding past TAP_SLOP
 // opens it immediately, so this only matters for "hold to browse"; 200 ms
@@ -37,6 +37,9 @@ export function TouchControls({ input }: { input: InputManager }) {
   const knobRef = useRef<HTMLDivElement>(null);
   const [high, setHigh] = useState(false);
   const [lead, setLead] = useState(false);
+  const set = useGameStore((s) => s.settings.techniqueSet);
+  // Classic button label for a slot (Core keeps its original wording).
+  const lbl = (slot: WheelKick, core: string) => (set === 'core' ? core : slotLabel(set, slot)[0]);
   const R = 52;
 
   // A release the element never received (system gesture, app switch) must not leave a control stuck.
@@ -150,11 +153,11 @@ export function TouchControls({ input }: { input: InputManager }) {
       ) : (
         <div className="cluster classic">
           <TapButton cls="b-punch" label="Punch" onTap={() => input.press('punch')} />
-          <TapButton cls="b-front" label={lead ? 'L·Front' : 'Front'} aria="Front" onTap={() => input.press(lead ? 'leadFront' : 'front')} />
-          <TapButton cls="b-round big" label={lead ? 'L·Round' : 'Round'} aria="Round" onTap={() => input.press(lead ? 'leadRound' : 'round')} />
-          <TapButton cls="b-side" label={lead ? 'L·Side' : 'Side'} aria="Side" onTap={() => input.press(lead ? 'leadSide' : 'side')} />
+          <TapButton cls="b-front" label={lead ? lbl('leadFront', 'L·Front') : lbl('front', 'Front')} aria="Front" onTap={() => input.press(lead ? 'leadFront' : 'front')} />
+          <TapButton cls="b-round big" label={lead ? lbl('leadRound', 'L·Round') : lbl('round', 'Round')} aria="Round" onTap={() => input.press(lead ? 'leadRound' : 'round')} />
+          <TapButton cls="b-side" label={lead ? lbl('leadSide', 'L·Side') : lbl('side', 'Side')} aria="Side" onTap={() => input.press(lead ? 'leadSide' : 'side')} />
           <TapButton cls={`b-lead chip ${lead ? 'on' : ''}`} label={lead ? 'Lead' : 'Rear'} aria="Kicking leg" onTap={() => setLead((v) => !v)} />
-          <TapButton cls="b-back" label="Back" onTap={() => input.press('back')} />
+          <TapButton cls="b-back" label={lbl('back', 'Back')} aria="Back" onTap={() => input.press('back')} />
           <HoldButton cls="b-guard" label="Guard" onChange={(v) => (t.guard = v)} />
           <TapButton cls="b-dash" label="Dash" onTap={() => input.press('dash')} />
           <TapButton cls={`b-high chip ${high ? 'on' : ''}`} label={high ? 'Head' : 'Body'} onTap={toggleHigh} />
@@ -174,6 +177,7 @@ export function TouchControls({ input }: { input: InputManager }) {
 function CompactCluster({ input, high, toggleHigh, mirror }: { input: InputManager; high: boolean; toggleHigh: () => void; mirror: 1 | -1 }) {
   const t = input.touch;
   const selected = useGameStore((s) => s.settings.selectedKick);
+  const set = useGameStore((s) => s.settings.techniqueSet);
   const update = useGameStore((s) => s.updateSettings);
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState<WheelPick | null>(null);
@@ -254,7 +258,7 @@ function CompactCluster({ input, high, toggleHigh, mirror }: { input: InputManag
       document.removeEventListener('visibilitychange', all);
     };
   }, []);
-  const [label, ko] = KICK_LABEL[selected];
+  const [label, ko] = slotLabel(set, selected);
 
   return (
     <div className={`cluster compact ${open ? 'wheel-open' : ''}`}>
@@ -265,6 +269,7 @@ function CompactCluster({ input, high, toggleHigh, mirror }: { input: InputManag
           {WHEEL_ITEMS.map((it) => {
             const a = (it.angle * Math.PI) / 180;
             const on = pick?.kind === it.kind;
+            const [l, ko2] = set === 'core' ? [it.label, it.korean] : slotLabel(set, it.kind);
             return (
               <div
                 key={it.kind}
@@ -272,8 +277,8 @@ function CompactCluster({ input, high, toggleHigh, mirror }: { input: InputManag
                 data-kind={it.kind}
                 style={{ transform: `translate(${Math.cos(a) * (it.ring === 'lead' ? WHEEL_LEAD_RADIUS : WHEEL_RADIUS)}px, ${-Math.sin(a) * (it.ring === 'lead' ? WHEEL_LEAD_RADIUS : WHEEL_RADIUS)}px)` }}
               >
-                <span className="l">{it.label}</span>
-                <span className="s">{on && pick?.head ? 'HEAD' : it.korean}</span>
+                <span className="l">{l}</span>
+                <span className="s">{on && pick?.head ? 'HEAD' : ko2}</span>
               </div>
             );
           })}

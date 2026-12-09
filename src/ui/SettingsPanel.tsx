@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { TECHNIQUE_SET_IDS, TECHNIQUE_SETS, type TechniqueSetId } from '../game/input/techniqueSets';
 import { PAD_LABELS, PAD_NAME, type PadStyle, useInputDevice } from '../game/input/device';
+import { MOVES } from '../game/combat/moves';
 import type { QualitySetting } from '../game/render/quality';
 import { DEFAULT_SETTINGS, type Settings, useGameStore } from '../store/useGameStore';
 import { GroupLabel, QuietButton, SettingChoice, SettingLink, SettingSlider, SettingToggle } from './kit';
@@ -20,6 +22,14 @@ export function SettingsPanel({ compact = false, onControls, onAccount }: { comp
       <div className="settings-col">
         <section>
           <GroupLabel>Controls</GroupLabel>
+          <SettingChoice<TechniqueSetId>
+            label="Technique set"
+            hint={TECHNIQUE_SETS[s.techniqueSet].description}
+            value={s.techniqueSet}
+            onChange={set('techniqueSet')}
+            options={TECHNIQUE_SET_IDS.map((id) => [id, TECHNIQUE_SETS[id].name])}
+            testid="technique-set"
+          />
           <SettingChoice
             label="Touch layout"
             value={s.controlScheme}
@@ -129,6 +139,31 @@ function GamepadReference() {
   );
 }
 
+/** What each kick slot throws in the chosen technique set (bindings above stay the same). */
+function TechniqueSetReference() {
+  const id = useGameStore((st) => st.settings.techniqueSet);
+  const set = TECHNIQUE_SETS[id];
+  const slot = (k: keyof typeof set.slots, key: string) => (
+    <>
+      <kbd>{key}</kbd> {MOVES[set.slots[k]].name.toLowerCase()}
+    </>
+  );
+  return (
+    <section data-testid="technique-set-ref">
+      <GroupLabel>Technique set — {set.name}</GroupLabel>
+      <ul>
+        <li>
+          {slot('front', 'K')} · {slot('round', 'L')} · {slot('side', 'U')} · {slot('back', 'I')}
+        </li>
+        <li>
+          Lead leg (<kbd>F</kbd> +): {slot('leadFront', 'K')} · {slot('leadRound', 'L')} · {slot('leadSide', 'U')}
+        </li>
+        <li>The same slots on gamepad and touch; the wheel and buttons show the set’s names. Change the set in Settings → Controls.</li>
+      </ul>
+    </section>
+  );
+}
+
 /** Keyboard, touch and gamepad reference (real bindings). */
 export function ControlsReference() {
   return (
@@ -150,6 +185,7 @@ export function ControlsReference() {
           </li>
         </ul>
       </section>
+      <TechniqueSetReference />
       <section>
         <GroupLabel>Touch — Compact (default)</GroupLabel>
         <ul>

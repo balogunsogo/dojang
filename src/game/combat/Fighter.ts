@@ -352,7 +352,8 @@ export class Fighter {
     const nominal = a.move.impact[a.height];
     const d = dhypot(opp.x - this.x, opp.z - this.z);
     const depth = a.height === 'head' ? 0.08 : 0.14;
-    const minF = a.move.chamber[2] + 0.18;
+    // Path techniques (axe, hook) chamber out at full depth; they shorten down to 0.5 m.
+    const minF = a.move.path ? 0.5 : a.move.chamber[2] + 0.18;
     const f = clamp(d - depth, minF, nominal[2]);
     a.impact = [nominal[0], nominal[1], f];
   }
@@ -360,6 +361,8 @@ export class Fighter {
   /** World-space strike point at a given progress (0..1) through the active window. */
   strikePoint(progress: number): V3 {
     const a = this.attack!;
+    const anchors = a.move.path?.anchors[a.height];
+    if (anchors) return this.pathPoint(anchors, progress);
     let c = a.move.chamber;
     const i = a.impact;
     // A head-height kick is chambered high and extends near-horizontally to the
@@ -371,6 +374,30 @@ export class Fighter {
     const cs = dcos(this.yaw);
     const sn = dsin(this.yaw);
     return [this.x + local[0] * cs + local[2] * sn, local[1], this.z - local[0] * sn + local[2] * cs];
+  }
+
+  /**
+   * Phase 16 curved paths: piecewise-linear through the anchors (eased over
+   * the window), shifted forward or back by the distance latch. The swept
+   * segment between consecutive tick samples is what collision tests, and the
+   * kick keyframes place the foot on the same anchors.
+   */
+  private pathPoint(anchors: readonly V3[], progress: number): V3 {
+    const a = this.attack!;
+    const shift = a.impact[2] - a.move.impact[a.height][2];
+    const n = anchors.length - 1;
+    const u = smoothstep(clamp(progress, 0, 1)) * n;
+    const k = Math.min(n - 1, Math.floor(u));
+    const f = u - k;
+    const p = anchors[k];
+    const q = anchors[k + 1];
+    const m = this.mirror;
+    const lx = (p[0] + (q[0] - p[0]) * f) * m;
+    const ly = p[1] + (q[1] - p[1]) * f;
+    const lz = p[2] + (q[2] - p[2]) * f + shift;
+    const cs = dcos(this.yaw);
+    const sn = dsin(this.yaw);
+    return [this.x + lx * cs + lz * sn, ly, this.z - lx * sn + lz * cs];
   }
 
   private regenStamina() {

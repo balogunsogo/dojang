@@ -1,4 +1,5 @@
 import type { CoachTip, InputScheme } from '../game/training/Coach';
+import { isTechniqueSet, type TechniqueSetId } from '../game/input/techniqueSets';
 import { toArenaId, type ArenaId } from '../game/render/arenas/ids';
 import { create } from 'zustand';
 import type { Difficulty } from '../game/ai/AIController';
@@ -101,7 +102,9 @@ export interface Settings {
   forceTouch: boolean;
   /** Touch layout: compact (one Kick button + technique wheel) or classic (one button per technique). */
   controlScheme: 'compact' | 'classic';
-  /** Technique fired by the compact Kick button (persists). */
+  /** Which technique each kick slot throws (Phase 16; a local control preference). */
+  techniqueSet: TechniqueSetId;
+  /** Kick slot fired by the compact Kick button (persists); the technique set says which technique it is. */
   selectedKick: 'front' | 'round' | 'side' | 'back' | 'leadFront' | 'leadRound' | 'leadSide';
   /** Dismissed the "add to home screen" hint. */
   pwaHintDismissed: boolean;
@@ -136,6 +139,7 @@ export const DEFAULT_SETTINGS: Settings = {
   forceTouch: false,
   controlScheme: 'compact',
   selectedKick: 'round',
+  techniqueSet: 'core',
   pwaHintDismissed: false,
   compRoundSeconds: 90,
   controlOpacity: 0.7,
@@ -162,6 +166,7 @@ const SETTINGS_KEY = 'dojang.settings.v1';
 export function migrateSettings(saved: unknown, def: Settings = DEFAULT_SETTINGS): Settings {
   const s = { ...def, ...(saved && typeof saved === 'object' ? (saved as Partial<Settings>) : {}) };
   s.arena = toArenaId(s.arena);
+  if (!isTechniqueSet(s.techniqueSet)) s.techniqueSet = 'core';
   return s;
 }
 
