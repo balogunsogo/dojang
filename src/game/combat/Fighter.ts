@@ -102,6 +102,8 @@ export class Fighter {
   private buffered: { kind: AttackKind; height: TargetHeight; ttl: number } | null = null;
   /** Ticks since the last stamina expense; recovery kicks in after a short delay. */
   private sinceSpend = 99;
+  /** A follow-up was pressed too early (mashing) during this attack: no follow-up from it. */
+  private chainLocked = false;
 
   constructor(id: 0 | 1, stats: FighterStats) {
     this.id = id;
@@ -123,6 +125,7 @@ export class Fighter {
     this.buffered = null;
     this.counterHit = false;
     this.sinceSpend = 99;
+    this.chainLocked = false;
   }
 
   get mirror(): number {
@@ -204,6 +207,8 @@ export class Fighter {
         // Committed once airborne: no steering until the feet are back down.
         turnRate = air && this.lift > 0 ? 0 : ATTACK_TURN_RATE;
         if (t === a.startup) this.latchImpact(opp);
+        // Footwork techniques: the feet swap places on a fixed tick.
+        if (t === a.move.switchAt) this.stance = this.stance === 'orthodox' ? 'southpaw' : 'orthodox';
         if (air) {
           // Aerial techniques travel only while in the air (the feet never slide on the mat).
           const t0 = a.startup - air.takeoff;
@@ -225,6 +230,15 @@ export class Fighter {
           desiredVZ = dcos(this.yaw) * adv;
           this.vx = desiredVX;
           this.vz = desiredVZ;
+        }
+        // A second kick that follows this one (double roundhouse): a timed second press.
+        const fu = this.buffered ? MOVES[this.buffered.kind].followUp : undefined;
+        if (fu && fu.after === a.move.id) {
+          const end = a.startup + a.move.active;
+          if (t < end - fu.accept) {
+            this.buffered = null;
+            this.chainLocked = true;
+          } else if (!this.chainLocked && t >= end && t <= end + fu.latest && this.tryStartAttack(true)) break;
         }
         // Chain into another technique after a landed hit (combinations).
         if (a.hasHit && !a.blocked && t >= a.startup + a.move.active + a.move.cancelAfter) {
@@ -330,17 +344,21 @@ export class Fighter {
     this.setState('dash');
   }
 
-  private tryStartAttack(): boolean {
+  /** `followUp`: the buffered technique is being thrown as a follow-up (see MoveDef.followUp). */
+  private tryStartAttack(followUp = false): boolean {
     const b = this.buffered;
     if (!b) return false;
     if (this.stamina < MIN_ATTACK_STAMINA) return false;
-    const move = MOVES[b.kind];
+    const fu = MOVES[b.kind].followUp;
+    // Out of sequence, a follow-up press throws the technique it follows.
+    const move = fu && !followUp ? MOVES[fu.after] : MOVES[b.kind];
     const height = resolveHeight(move, b.height);
     const cost = staminaCost(move, height);
     const tired = this.stamina < cost;
     const startup = startupOf(move, height) + (tired ? 4 : 0);
     const total = moveTotal(move, height) + (tired ? 6 : 0);
     this.buffered = null;
+    this.chainLocked = false;
     this.spendStamina(cost);
     this.setState('attack');
     this.attackSerial++;
@@ -417,6 +435,18 @@ export class Fighter {
     const sn = dsin(this.yaw);
     const y = a.move.aerial ? ly + aerialLift(a.move, a.startup, a.startup + progress * a.move.active) : ly;
     return [this.x + lx * cs + lz * sn, y, this.z - lx * sn + lz * cs];
+  }
+
+  /**
+   * What the current technique looks like at this tick (MoveDef.tell): the
+   * question-mark kick reads as a front kick and the switch roundhouse as
+   * footwork (null) until the reveal. Perception only (the AI reads this).
+   */
+  get telegraph(): AttackKind | null {
+    const a = this.attack;
+    if (this.state !== 'attack' || !a) return null;
+    const tell = a.move.tell;
+    return tell && this.stateTick < a.startup - tell.revealBefore ? tell.as : a.move.id;
   }
 
   /**
