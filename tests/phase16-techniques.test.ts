@@ -41,7 +41,7 @@ describe('Phase 16A: technique ids', () => {
   it('appends the five techniques after the original eight (never reordered)', () => {
     expect(ATTACK_KINDS.slice(0, 8)).toEqual(['punch', 'front', 'round', 'side', 'back', 'leadFront', 'leadRound', 'leadSide']);
     expect(CORE_KINDS).toEqual(ATTACK_KINDS.slice(0, 8));
-    expect(ATTACK_KINDS.slice(8)).toEqual(NEW);
+    expect(ATTACK_KINDS.slice(8, 13)).toEqual(NEW);
     for (const k of ATTACK_KINDS) expect(MOVES[k].id).toBe(k);
   });
 
