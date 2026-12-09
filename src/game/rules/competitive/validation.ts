@@ -1,6 +1,6 @@
 import type { AttackState, Fighter } from '../../combat/Fighter';
 import type { HitZone } from '../../combat/hit';
-import type { MoveDef } from '../../combat/moves';
+import { type MoveDef, PATH_MIN_REACH } from '../../combat/moves';
 import { clamp } from '../../math';
 import type { CompetitiveConfig } from './config';
 
@@ -21,9 +21,13 @@ export interface ContactCheck {
  */
 export function extensionAtContact(atk: AttackState): number {
   const m = atk.move;
-  const nominal = m.impact[atk.height][2] - m.chamber[2];
+  // Curved paths start wide of the target (their chamber can sit at or past
+  // the impact depth); their extension is measured from the closest the
+  // distance latch can pull them in.
+  const base = m.path ? PATH_MIN_REACH : m.chamber[2];
+  const nominal = m.impact[atk.height][2] - base;
   if (nominal <= 1e-6) return 1;
-  return clamp((atk.impact[2] - m.chamber[2]) / nominal, 0, 1);
+  return clamp((atk.impact[2] - base) / nominal, 0, 1);
 }
 
 /** Turning-kick eligibility comes from how the technique is delivered, not hip rotation. */
