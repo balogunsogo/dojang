@@ -10,6 +10,15 @@ export const NET_URL = (import.meta.env.VITE_NET_URL as string | undefined)?.rep
 const INVITE_URL = (import.meta.env.VITE_INVITE_URL as string | undefined) ?? '';
 /** Both players must run the same build (the simulation must match exactly). */
 export const BUILD_ID: string = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev';
+/**
+ * Online input protocol. Raised when the encoded intent changes meaning
+ * (Phase 16: 5-bit attack field, new techniques). It is part of the version
+ * the room server compares, so even two `dev` builds of different protocols
+ * are refused before a match starts.
+ */
+export const NET_PROTOCOL = 2;
+/** What the room server compares between host and guest (at most 32 characters). */
+export const NET_VERSION = `p${NET_PROTOCOL}.${BUILD_ID}`.slice(0, 32);
 
 /** Online play is behind a flag until it has been tested: `?online=1` turns it on for this browser. */
 export function onlineEnabled(): boolean {
@@ -293,7 +302,7 @@ export class NetClient {
 
   private connect() {
     const { role, code } = this.state;
-    const url = `${NET_URL.replace(/^http/, 'ws')}/room/${code}?role=${role}&id=${clientId()}&v=${encodeURIComponent(BUILD_ID)}`;
+    const url = `${NET_URL.replace(/^http/, 'ws')}/room/${code}?role=${role}&id=${clientId()}&v=${encodeURIComponent(NET_VERSION)}`;
     const ws = new WebSocket(url);
     this.ws = ws;
     ws.onmessage = (e) => {
