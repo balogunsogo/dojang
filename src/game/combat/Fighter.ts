@@ -160,6 +160,17 @@ export class Fighter {
     this.sinceSpend = 0;
   }
 
+  /**
+   * Called each hitstop tick, when the fighter does not step. A follow-up
+   * press (the double roundhouse's second kick) is kept for after the freeze:
+   * the natural moment to press it is as the first kick lands, which is
+   * exactly when hitstop runs. Other presses are dropped during hitstop, as
+   * before.
+   */
+  holdFollowUp(intent: FighterIntent) {
+    if (intent.attack && MOVES[intent.attack].followUp) this.buffered = { kind: intent.attack, height: intent.height, ttl: BUFFER_TICKS };
+  }
+
   /** Advance one tick. `opp` is used for facing and attack range latching. */
   step(intent: FighterIntent, opp: Fighter) {
     this.stateTick++;

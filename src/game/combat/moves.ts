@@ -517,8 +517,9 @@ export const MOVES: Record<AttackKind, MoveDef> = {
     name: 'Question-mark kick',
     korean: 'Mureumpyo chagi',
     limb: 'rearFoot',
-    // Head startup 17: the front-kick feint costs time; it reads as a front
-    // kick (startup 10) until 6 ticks before contact.
+    // Head startup 17: the feint costs time. It reads as a front kick
+    // (startup 10) until 6 ticks before the active window, so a defender
+    // doesn't see a slow kick to stop-kick until it is too late to.
     startup: 15,
     active: 4,
     recovery: 19,
@@ -537,7 +538,7 @@ export const MOVES: Record<AttackKind, MoveDef> = {
     turning: false,
     turnDegrees: 0,
     cancelAfter: 10,
-    path: { kind: 'arcing', anchors: { head: [[-0.2, 1.8, 0.6], [-0.16, 1.7, 0.84], [0.02, 1.52, 0.9]] } },
+    path: { kind: 'arcing', anchors: { head: [[-0.2, 1.8, 0.6], [-0.18, 1.78, 0.72], [0.02, 1.52, 0.9]] } },
     family: 'roundhouse',
     aiWeight: 0.5,
     tell: { as: 'front', revealBefore: 6 },
@@ -593,7 +594,7 @@ export const MOVES: Record<AttackKind, MoveDef> = {
     turnDegrees: 0,
     cancelAfter: 8,
     family: 'side',
-    aiWeight: 0.5,
+    aiWeight: 0.15,
     aerial: { takeoff: 11, land: -4, lift: 0.06 },
   },
   doubleRound: {
@@ -620,7 +621,9 @@ export const MOVES: Record<AttackKind, MoveDef> = {
     turnDegrees: 0,
     cancelAfter: 99,
     family: 'roundhouse',
-    aiWeight: 0.3,
+    // Never picked on its own: the chance the AI follows its roundhouse with
+    // the second kick is combo × expanded × aiWeight (Black belt ≈ 0.29).
+    aiWeight: 0.6,
     switchAt: 3,
     aerial: { takeoff: 8, land: 0, lift: 0.1 },
     followUp: { after: 'round', accept: 6, latest: 8 },

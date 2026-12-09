@@ -173,6 +173,8 @@ export class CombatWorld {
 
     if (this.hitstop > 0) {
       this.hitstop--;
+      a.holdFollowUp(intents[0]);
+      b.holdFollowUp(intents[1]);
       return;
     }
 
