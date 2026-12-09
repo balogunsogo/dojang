@@ -28,6 +28,11 @@ export const TECHNIQUE_NAME: Record<AttackKind, string> = {
   leadFront: 'Lead-leg front kick',
   back: 'Back kick',
   leadSide: 'Lead-leg side kick',
+  axe: 'Axe kick',
+  leadAxe: 'Lead-leg axe kick',
+  hook: 'Hook kick',
+  push: 'Push kick',
+  twist: 'Twisting kick',
 };
 
 export interface MasteryState {

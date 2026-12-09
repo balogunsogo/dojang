@@ -103,6 +103,11 @@ const KICK_NAME: Record<AttackKind, string> = {
   leadFront: 'Lead front kick',
   leadRound: 'Lead roundhouse',
   leadSide: 'Lead side kick',
+  axe: 'Axe kick',
+  leadAxe: 'Lead axe kick',
+  hook: 'Hook kick',
+  push: 'Push kick',
+  twist: 'Twisting kick',
 };
 
 /**

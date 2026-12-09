@@ -1,6 +1,7 @@
 import type { CombatWorld } from '../combat/CombatWorld';
 import { TICK_HZ } from '../config';
 import type { AttackKind } from '../input/actions';
+import { activeTechniqueSet, LEAD_SLOTS, type Slot, slotOf, TECHNIQUE_SETS } from '../input/techniqueSets';
 import { type PadButton, padLabel } from '../input/device';
 import type { Activity } from './activities';
 import type { TrainingController, TrainingFeedback } from './TrainingController';
@@ -29,10 +30,18 @@ const NAME: Record<AttackKind, string> = {
   leadFront: 'Lead front kick',
   leadRound: 'Lead roundhouse',
   leadSide: 'Lead side kick',
+  axe: 'Axe kick',
+  leadAxe: 'Lead axe kick',
+  hook: 'Hook kick',
+  push: 'Push kick',
+  twist: 'Twisting kick',
 };
-const WHEEL: Partial<Record<AttackKind, string>> = { front: 'Front', round: 'Round', side: 'Side', back: 'Back', leadFront: 'Front', leadRound: 'Round', leadSide: 'Side' };
-const KEY: Record<AttackKind, string> = { punch: 'J', front: 'K', round: 'L', side: 'U', back: 'I', leadFront: 'F + K', leadRound: 'F + L', leadSide: 'F + U' };
-const PAD: Record<AttackKind, PadButton | string> = { punch: 'X', front: 'A', round: 'B', side: 'Y', back: 'RB', leadFront: 'D-pad ↑', leadRound: 'D-pad →', leadSide: 'D-pad ←' };
+// Bindings are per kick slot; the active technique set says which technique a slot throws.
+const WHEEL: Record<Slot, string> = { front: 'Front', round: 'Round', side: 'Side', back: 'Back', leadFront: 'Front', leadRound: 'Round', leadSide: 'Side' };
+/** Touch labels of the Phase 16 techniques (as on the wheel and classic buttons). */
+const SHORT: Partial<Record<AttackKind, string>> = { axe: 'Axe', leadAxe: 'L·Axe', hook: 'Hook', push: 'Push', twist: 'Twist' };
+const KEY: Record<Slot | 'punch', string> = { punch: 'J', front: 'K', round: 'L', side: 'U', back: 'I', leadFront: 'F + K', leadRound: 'F + L', leadSide: 'F + U' };
+const PAD: Record<Slot | 'punch', PadButton | string> = { punch: 'X', front: 'A', round: 'B', side: 'Y', back: 'RB', leadFront: 'D-pad ↑', leadRound: 'D-pad →', leadSide: 'D-pad ←' };
 const pad = (b: PadButton | string) => (b.startsWith('D-pad') ? b : padLabel(b as PadButton));
 
 /**
@@ -40,8 +49,23 @@ const pad = (b: PadButton | string) => (b.startsWith('D-pad') ? b : padLabel(b a
  * Only real bindings (see InputManager, TouchControls and the Controls
  * reference); touch phrasing names the on-screen controls.
  */
-export function how(a: CoachAction, scheme: InputScheme): string {
-  const lead = a === 'leadFront' || a === 'leadRound' || a === 'leadSide';
+const NON_KINDS = new Set(['head', 'body', 'guard', 'move', 'switch', 'block']);
+const isKind = (a: CoachAction): a is AttackKind => !NON_KINDS.has(a);
+const setFor = (k: AttackKind) => Object.values(TECHNIQUE_SETS).find((s) => Object.values(s.slots).includes(k))?.name ?? 'Core';
+
+export function how(action: CoachAction, scheme: InputScheme): string {
+  // A technique is performed through the slot that throws it in the active set.
+  let a: Exclude<CoachAction, AttackKind> | Slot | 'punch';
+  let label = '';
+  if (action !== 'punch' && isKind(action)) {
+    const set = activeTechniqueSet();
+    const slot = slotOf(set, action);
+    if (!slot) return `switch the technique set in Settings to ${setFor(action)}`;
+    a = slot;
+    // Touch controls show the set's technique names on the wheel and buttons.
+    label = set === 'core' ? WHEEL[slot] : (SHORT[action] ?? WHEEL[slot]);
+  } else a = action as Exclude<CoachAction, AttackKind> | 'punch';
+  const lead = (LEAD_SLOTS as readonly string[]).includes(a);
   switch (scheme) {
     case 'keyboard':
       if (a === 'head') return 'hold E while you kick';
@@ -64,15 +88,15 @@ export function how(a: CoachAction, scheme: InputScheme): string {
       if (a === 'move') return 'the joystick';
       if (a === 'switch') return 'tap ⇄';
       if (a === 'punch') return 'tap Punch';
-      return `slide from Kick to ${WHEEL[a]} on the ${lead ? 'inner' : 'outer'} ring`;
+      return `slide from Kick to ${label} on the ${lead ? 'inner' : 'outer'} ring`;
     case 'classic':
       if (a === 'head') return 'set the Body/Head chip to Head';
       if (a === 'body') return 'set the Body/Head chip to Body';
       if (a === 'guard' || a === 'block') return 'hold Guard';
       if (a === 'move') return 'the joystick';
       if (a === 'switch') return 'tap ⇄';
-      if (lead) return `set the Rear/Lead chip to Lead, then tap ${WHEEL[a]}`;
-      return `tap ${a === 'punch' ? 'Punch' : WHEEL[a]}`;
+      if (lead) return `set the Rear/Lead chip to Lead, then tap ${label}`;
+      return `tap ${a === 'punch' ? 'Punch' : label}`;
   }
 }
 
