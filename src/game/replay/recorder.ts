@@ -17,6 +17,7 @@
  *   continues each fighter's last state (a KO fall, a victory) for display
  *   only, marked `synthFrom`; no outcome is invented.
  */
+import type { Look } from '../cosmetics/look';
 import type { ArenaId } from '../render/arenas/ids';
 import type { CombatEvent, CombatWorld } from '../combat/CombatWorld';
 import { TICK_HZ } from '../config';
@@ -82,6 +83,8 @@ export interface ReplayMeta {
   origin?: unknown;
   /** Training activity key, e.g. 'react-defend/2' (Phase 15). Optional; used only for the replay title. */
   activity?: string;
+  /** Phase 17A: the looks both fighters wore (resolved colours). Missing → the default looks. */
+  looks?: [Look, Look];
 }
 
 export interface ReplaySet {
