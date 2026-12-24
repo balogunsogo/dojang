@@ -2,6 +2,14 @@ import { type CloudApi, errorKind } from './cloudTypes';
 import type { Profile } from './profile';
 import type { SyncFacts } from './status';
 import { SYNCING_AFTER_MS } from './status';
+import { sanitizeWardrobe, type Wardrobe } from '../cosmetics/wardrobe';
+
+/** True when this device's wardrobe was changed after the account's copy. */
+export function newerWardrobe(mine: Wardrobe, theirs: unknown): boolean {
+  const t = sanitizeWardrobe(theirs).updatedAt;
+  if (!mine.updatedAt) return false;
+  return !t || mine.updatedAt > t;
+}
 
 /**
  * Sync engine (handoff §6.6). Every result is written locally first; this
@@ -150,6 +158,25 @@ export class SyncEngine {
           p.active = s.active;
           p.sync.openVersion = s.version;
         }
+      }
+      // 3b. Phase 17A: the wardrobe (one row, optimistic concurrency like the Open).
+      // On a conflict the most recent edit wins (by its updatedAt), so a look changed
+      // on another device meanwhile is never overwritten by an older one.
+      if (p.sync.wardrobeDirty) {
+        try {
+          p.sync.wardrobeVersion = await this.cloud.putWardrobe(uid, p.wardrobe, p.sync.wardrobeVersion);
+          p.sync.wardrobeDirty = false;
+        } catch (e) {
+          if (errorKind(e) !== 'conflict') throw e;
+          const w = await this.cloud.getWardrobe(uid);
+          if (newerWardrobe(p.wardrobe, w.wardrobe)) {
+            p.sync.wardrobeVersion = await this.cloud.putWardrobe(uid, p.wardrobe, w.version);
+            p.sync.wardrobeDirty = false;
+          } else p.adoptWardrobe(w.wardrobe, w.version);
+        }
+      } else {
+        const w = await this.cloud.getWardrobe(uid);
+        if (w.version !== p.sync.wardrobeVersion) p.adoptWardrobe(w.wardrobe, w.version);
       }
       // 4. Pull what other devices added, and the server's copy of ours.
       const pulled = await this.cloud.pullEvents(uid, p.sync.cursor);
