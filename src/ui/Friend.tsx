@@ -1,5 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { type InputKind, type MatchCfg, net, onlineEnabled } from '../game/netplay/NetClient';
+import { type InputKind, loadChallenge, type MatchCfg, net, onlineEnabled } from '../game/netplay/NetClient';
+import { FORMAT_LABEL, type SeriesFormat } from '../game/challenge/series';
+import { myRivalId } from '../store/useChallenge';
+import { discardSaved, ResumeChallenge, SeriesTrack } from './Challenge';
 import { loadFighterAsset, CHARACTERS, type CharacterId, isCharacterId, nextFighter, ROSTER } from '../game/render/characterFactory';
 import { isTouchDevice } from '../game/render/quality';
 import { type MenuPanel, useGameStore } from '../store/useGameStore';
@@ -88,17 +91,22 @@ function RulesPick({ cfg, onChange }: { cfg: MatchCfg; onChange(c: Partial<Match
 }
 
 /* ── Play a friend: same device or online ──────────────────────────── */
+/** Coming back from Rivals or a room returns to the tab the player was on. */
+let lastWhere: 'couch' | 'online' = 'couch';
 export function FriendSetup({ onBack, leave, go }: { onBack(): void; leave(fn: () => void): void; go(p: MenuPanel): void }) {
   const progress = useGameStore((s) => s.progress);
   const rounds = useGameStore((s) => s.settings.compRoundSeconds);
   const online = onlineEnabled();
-  const [where, setWhere] = useState<'couch' | 'online'>('couch');
+  const [where, setWhereState] = useState<'couch' | 'online'>(online ? lastWhere : 'couch');
+  const setWhere = (v: 'couch' | 'online') => setWhereState((lastWhere = v));
   const arena = useGameStore((s) => s.settings.arena);
   const [cfg, setCfg] = useState<MatchCfg>({ mode: 'arcade', round: rounds });
   const [p2, setP2] = useState<CharacterId>(nextFighter(progress.fighter));
   const [nick, setNick] = useState(loadNick);
   const [code, setCode] = useState('');
-  const me = () => ({ nick: cleanNick(nick) || 'Player', fighter: progress.fighter, belt: progress.belt, ready: false, input: inputKind() });
+  const [fmt, setFmt] = useState<SeriesFormat>('bo5');
+  const [saved, setSaved] = useState(() => (online ? loadChallenge() : null));
+  const me = () => ({ nick: cleanNick(nick) || 'Player', fighter: progress.fighter, belt: progress.belt, ready: false, input: inputKind(), rid: myRivalId() });
 
   const startCouch = () =>
     leave(() => {
@@ -116,7 +124,13 @@ export function FriendSetup({ onBack, leave, go }: { onBack(): void; leave(fn: (
     });
   const host = () => {
     saveNick(cleanNick(nick));
-    net.host(me(), { ...cfg, arena });
+    net.host(me(), { ...cfg, arena, series: fmt });
+    go('online');
+  };
+  const resume = () => {
+    if (!saved) return;
+    saveNick(cleanNick(nick));
+    net.resume(saved, me());
     go('online');
   };
   const join = () => {
@@ -155,8 +169,19 @@ export function FriendSetup({ onBack, leave, go }: { onBack(): void; leave(fn: (
           ]}
         />
       )}
+      {where === 'online' && saved && (
+        <ResumeChallenge
+          saved={saved}
+          onResume={resume}
+          onDiscard={() => {
+            discardSaved(saved, cleanNick(nick) || 'Player');
+            setSaved(null);
+          }}
+        />
+      )}
       <GroupLabel>Rules</GroupLabel>
       <RulesPick cfg={cfg} onChange={(c) => setCfg({ ...cfg, ...c })} />
+      {where === 'online' && <SeriesPick value={fmt} onChange={setFmt} />}
       {where === 'couch' ? (
         <>
           <GroupLabel>Player 2 fighter</GroupLabel>
@@ -185,9 +210,29 @@ export function FriendSetup({ onBack, leave, go }: { onBack(): void; leave(fn: (
             </QuietButton>
           </div>
           <p className="caption">Online play connects your devices directly, which shares your IP address with your friend.</p>
+          <QuietButton onClick={() => go('rivals')} testid="open-rivals">
+            Rivals
+          </QuietButton>
         </>
       )}
     </ScreenShell>
+  );
+}
+
+/** Phase 17B: the challenge format (best of 5 by default). */
+function SeriesPick({ value, onChange }: { value: SeriesFormat; onChange(v: SeriesFormat): void }) {
+  return (
+    <Segmented
+      label="Challenge"
+      testid="friend-series"
+      value={value}
+      onChange={onChange}
+      options={[
+        ['bo5', FORMAT_LABEL.bo5],
+        ['bo3', FORMAT_LABEL.bo3],
+        ['single', 'Single'],
+      ]}
+    />
   );
 }
 
@@ -225,7 +270,11 @@ export function OnlineLobby({ onBack }: { onBack(): void }) {
     const go = () => {
       const n = cleanNick(nick) || 'Player';
       saveNick(n);
-      net.join(pending, { nick: n, fighter: progress.fighter, belt: progress.belt, ready: false, input: inputKind() });
+      const info = { nick: n, fighter: progress.fighter, belt: progress.belt, ready: false, input: inputKind(), rid: myRivalId() };
+      // Reopening the invite link after a reload rejoins the same challenge.
+      const saved = loadChallenge();
+      if (saved && saved.code === pending && saved.role === 'guest') net.resume(saved, info);
+      else net.join(pending, info);
     };
     return (
       <ScreenShell
@@ -286,6 +335,11 @@ export function OnlineLobby({ onBack }: { onBack(): void }) {
     { p: s.me, you: true },
     ...(s.peer && s.peerPresent ? [{ p: s.peer, you: false }] : []),
   ];
+  const myCorner = host ? s.hostCorner : 1 - s.hostCorner;
+  const cornerOf = (you: boolean) => ((you ? myCorner : 1 - myCorner) === 0 ? 'Blue corner' : 'Red corner');
+  const side = host ? 'h' : 'g';
+  const peerName = s.peer?.nick || 'Your friend';
+  const played = s.series?.games.length ?? 0;
 
   return (
     <ScreenShell
@@ -306,6 +360,11 @@ export function OnlineLobby({ onBack }: { onBack(): void }) {
       }
     >
       {s.reconnecting && <p className="feedback warn">Connection lost — reconnecting…</p>}
+      {s.notice && (
+        <p className="feedback warn" role="status" data-testid="net-notice">
+          {s.notice}
+        </p>
+      )}
       {host && !s.peerPresent && (
         <>
           <p className="body-copy">Send this link to your friend. The room stays open for 30 minutes.</p>
@@ -335,7 +394,7 @@ export function OnlineLobby({ onBack }: { onBack(): void }) {
                 {p.nick || 'Player'} {you && <span className="muted">(you)</span>}
               </>
             }
-            description={`${fighterName(p.fighter)} · ${INPUT_LABEL[p.input]} · ${p.ready ? 'Ready' : 'Not ready'}`}
+            description={`${cornerOf(you)} · ${fighterName(p.fighter)} · ${INPUT_LABEL[p.input]} · ${p.ready ? 'Ready' : 'Not ready'}`}
           />
         ))}
       </OptionGroup>
@@ -354,6 +413,31 @@ export function OnlineLobby({ onBack }: { onBack(): void }) {
           Connection <PingDot ping={s.ping} direct={s.direct} />
           {s.ping !== null && s.ping > 150 && ' — a slow connection: expect some jumps.'}
         </p>
+      )}
+      {s.series && (
+        <>
+          <GroupLabel>Challenge</GroupLabel>
+          {host && played === 0 ? (
+            <SeriesPick value={s.series.format} onChange={(series) => net.setCfg({ series })} />
+          ) : (
+            <SeriesTrack series={s.series} mine={side} peer={peerName} />
+          )}
+          <div className="row challenge-row">
+            <QuietButton onClick={() => net.swapCorners()} testid="swap-corners">
+              Swap corners
+            </QuietButton>
+            {played > 0 && (
+              <QuietButton onClick={() => net.requestRestart()} testid="restart-series">
+                {s.restart.me ? 'Restart asked' : 'Restart series'}
+              </QuietButton>
+            )}
+          </div>
+          {(s.restart.me || s.restart.peer) && (
+            <p className="caption" role="status" data-testid="restart-status">
+              {s.restart.me ? `Waiting for ${peerName} to agree to a restart…` : `${peerName} wants to restart the series at 0–0.`}
+            </p>
+          )}
+        </>
       )}
       <GroupLabel>Your fighter</GroupLabel>
       <FighterPick value={s.me.fighter} onChange={(fighter) => net.updateMe({ fighter, ready: false })} group="online-fighter" />

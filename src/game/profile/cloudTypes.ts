@@ -57,6 +57,10 @@ export interface CloudApi {
   getWardrobe(userId: string): Promise<{ wardrobe: unknown; version: number }>;
   /** Write the wardrobe if the server's version still equals `version`; throws 'conflict' otherwise. */
   putWardrobe(userId: string, wardrobe: unknown, version: number): Promise<number>;
+  /** Phase 17B: the account's rivalry history and its row version (0: no row yet). */
+  getRivals(userId: string): Promise<{ rivals: unknown; version: number }>;
+  /** Write the rivalry history if the server's version still equals `version`; throws 'conflict' otherwise. */
+  putRivals(userId: string, rivals: unknown, version: number): Promise<number>;
   /** Called when the session is refreshed, lost or can't be refreshed. */
   onAuthChange(cb: (s: CloudSession | null, reason: 'signed-in' | 'signed-out' | 'refreshed' | 'expired') => void): () => void;
 }

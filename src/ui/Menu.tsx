@@ -1,3 +1,4 @@
+import { RivalsPanel } from './Challenge';
 import { type KeyboardEvent as ReactKeyboardEvent, lazy, Suspense, useEffect, useState } from 'react';
 import type { Difficulty } from '../game/ai/AIController';
 import { audio } from '../game/audio/AudioEngine';
@@ -109,6 +110,8 @@ export function Menu() {
           ? fighterBack
           : panel === 'locker'
             ? () => go('fighter')
+          : panel === 'rivals'
+            ? () => go('friend')
           : panel === 'code'
             ? () => go('connect')
             : panel === 'connect' || panel === 'account'
@@ -130,6 +133,7 @@ export function Menu() {
         {panel === 'online' && <OnlineLobby onBack={() => go('friend')} />}
         {panel === 'fighter' && <FighterSelect onBack={fighterBack} go={go} />}
         {panel === 'locker' && <Locker onBack={() => go('fighter')} />}
+        {panel === 'rivals' && <RivalsPanel onBack={() => go('friend')} />}
         {panel === 'tournament' && <TournamentEntry onBack={home} go={go} />}
         {panel === 'bracket' && <Bracket go={go} />}
         {panel === 'prematch' && <PreMatch go={go} leave={leave} />}
