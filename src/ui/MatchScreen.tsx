@@ -1,3 +1,4 @@
+import type { GameResult } from '../game/challenge/series';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { setActiveTechniqueSet } from '../game/input/techniqueSets';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -98,6 +99,8 @@ function SessionDriver({ input, input2, onReady }: { input: InputManager; input2
         // Replay capture: the newest match's recorder replaces the previous highlights.
         onRecorder: (r) => useReplay.getState().adopt(r),
         onMatchEnd: (won) => {
+          // Phase 17B: a confirmed online result also counts toward the challenge series (once per match id).
+          if (versus?.kind === 'online' && versus.matchId !== undefined) net.recordResult(seriesResult(session, versus.me, !!versus.host, versus.matchId));
           if (!tournament) return useGameStore.getState().recordMatchResult(won, session.metrics.result());
           // The Open records the bout (once) and counts it toward the match record.
           const hist = session.competitive?.history ?? [];
@@ -162,6 +165,23 @@ function SessionDriver({ input, input2, onReady }: { input: InputManager; input2
 function hideWhileContextLost(canvas: HTMLCanvasElement) {
   canvas.addEventListener('webglcontextlost', () => (canvas.style.visibility = 'hidden'));
   canvas.addEventListener('webglcontextrestored', () => (canvas.style.visibility = ''));
+}
+
+/** A finished online match as a series result, by role (host, guest) rather than corner. */
+function seriesResult(session: GameSession, me: 0 | 1, host: boolean, n: number): GameResult {
+  const hostCorner = (host ? me : 1 - me) as 0 | 1;
+  const guestCorner = (1 - hostCorner) as 0 | 1;
+  const w = session.world;
+  const hist = session.competitive?.history ?? [];
+  const pts = (c: 0 | 1) => hist.reduce((t, h) => t + h.stats[c].points, 0);
+  return {
+    n,
+    winner: w.matchWinner === null ? null : w.matchWinner === hostCorner ? 'h' : 'g',
+    hostCorner,
+    rounds: [w.roundWins[hostCorner], w.roundWins[guestCorner]],
+    points: [pts(hostCorner), pts(guestCorner)],
+    fighters: [session.defs[hostCorner].id, session.defs[guestCorner].id],
+  };
 }
 
 export function MatchScreen() {

@@ -207,7 +207,8 @@ describe('Phase 16A: input codec and replay', () => {
   });
 
   it('online builds carry a protocol tag so mismatched peers are rejected', () => {
-    expect(NET_VERSION.startsWith('p2.')).toBe(true);
+    // Phase 16 introduced protocol 2; later phases may only raise it (17B: 3).
+    expect(Number(/^p(\d+)\./.exec(NET_VERSION)?.[1])).toBeGreaterThanOrEqual(2);
     expect(NET_VERSION.length).toBeLessThanOrEqual(32);
   });
 
