@@ -5,6 +5,8 @@ import { applyEvent, baselineFromV1, fold, unearnedAchievements } from './fold';
 import { uuid } from './ids';
 import { browserKV, isUser, type KV, LocalStore, newGuest, type OwnerData, type OwnerRecord, type SyncMeta } from './local';
 import type { Baseline, EventKind, EventPayloads, ProfileView, ProgressEvent } from './types';
+import { emptyWardrobe, isCustomized, sanitizeWardrobe, unlockedRewards, type Wardrobe } from '../cosmetics/wardrobe';
+import type { RewardId } from '../cosmetics/catalogue';
 
 /**
  * The current owner's progression: legacy baseline(s) + an append-only event
@@ -21,6 +23,8 @@ export class Profile {
   active: ActiveOpen | null = null;
   sync: SyncMeta;
   view: ProfileView;
+  /** Phase 17A: this owner's fighter looks and presets (cosmetic; synced for signed-in players). */
+  wardrobe: Wardrobe = emptyWardrobe();
   /** Device-local fighter (not progression; never synced). */
   fighter: Progress['fighter'] = 'jae';
   private listeners = new Set<() => void>();
@@ -58,6 +62,7 @@ export class Profile {
     this.baselines = d.baselines;
     this.active = d.snapshot?.active ?? null;
     this.sync = d.sync;
+    this.wardrobe = sanitizeWardrobe(this.store.loadWardrobe(this.owner.owner));
     // Achievement dates found on load are saved at once, so a reload never mints a second id for them.
     if (this.refold()) this.persist();
   }
@@ -113,6 +118,45 @@ export class Profile {
     this.active = active;
     if (isUser(this.owner.owner)) this.sync.openDirty = true;
     this.persist();
+  }
+
+  /** Rewards the folded profile has earned (cosmetic unlocks). */
+  unlocked(): Set<RewardId> {
+    return unlockedRewards(this.view);
+  }
+
+  /** Save a changed wardrobe for the current owner (and queue it for the account). */
+  setWardrobe(w: Wardrobe) {
+    this.wardrobe = sanitizeWardrobe({ ...w, updatedAt: this.clock().toISOString() });
+    if (isUser(this.owner.owner)) this.sync.wardrobeDirty = true;
+    this.store.saveWardrobe(this.owner.owner, this.wardrobe);
+    this.store.saveSync(this.owner.owner, this.sync);
+    this.emit();
+    this.onRecorded?.();
+  }
+
+  /**
+   * Connecting: a guest's customised wardrobe comes along to the account
+   * (queued like any local change). The sync engine keeps whichever copy
+   * was edited last, so an account look changed later elsewhere still wins.
+   */
+  carryWardrobe(w: Wardrobe) {
+    if (!isCustomized(w) || !isUser(this.owner.owner)) return;
+    if (this.wardrobe.updatedAt && w.updatedAt && this.wardrobe.updatedAt >= w.updatedAt) return;
+    this.wardrobe = sanitizeWardrobe(w);
+    this.sync.wardrobeDirty = true;
+    this.store.saveWardrobe(this.owner.owner, this.wardrobe);
+    this.store.saveSync(this.owner.owner, this.sync);
+    this.emit();
+  }
+
+  /** Adopt a wardrobe from the account (sync, sign-in); never marks it dirty. */
+  adoptWardrobe(w: unknown, version: number) {
+    this.wardrobe = sanitizeWardrobe(w);
+    this.sync.wardrobeVersion = version;
+    this.sync.wardrobeDirty = false;
+    this.store.saveWardrobe(this.owner.owner, this.wardrobe);
+    this.emit();
   }
 
   setFighter(f: Progress['fighter']) {

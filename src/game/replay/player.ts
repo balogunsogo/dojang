@@ -91,7 +91,7 @@ export class ReplayPlayer {
     const corners = ['chung', 'hong'] as const;
     for (let i = 0; i < 2; i++) {
       const id = set.meta.ids[i] as CharacterId;
-      const c = createCharacter(gltf, CHARACTERS[id], corners[i], set.meta.belts[i] as BeltColor);
+      const c = createCharacter(gltf, CHARACTERS[id], corners[i], set.meta.belts[i] as BeltColor, { look: set.meta.looks?.[i] ?? null });
       c.group.visible = false; // until the first clip is baked
       scene.add(c.group);
       this.chars.push(c);

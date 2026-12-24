@@ -243,6 +243,7 @@ export async function applyConnect(m: PendingMerge, answers: Answers) {
     return;
   }
   // Acknowledged: switch owner, keeping any queue this account already had on this device.
+  const guestWardrobe = p.wardrobe;
   const uploaded = new Set(pl.eventsToUpload.map((e) => e.id));
   p.switchTo({ owner: `user:${uid}`, email: m.session.email, method: m.session.method, connectedAt: new Date().toISOString() });
   const cached: OwnerData = { events: p.events, baselines: p.baselines, snapshot: null, sync: p.sync };
@@ -255,6 +256,7 @@ export async function applyConnect(m: PendingMerge, answers: Answers) {
     active: pl.active,
     sync: { ...cached.sync, cursor, openVersion, openDirty: false, uploadedBaselines: baselines.map((b) => b.installId), lastSyncedAt: events.every((e) => e.acked) ? new Date().toISOString() : cached.sync.lastSyncedAt },
   });
+  p.carryWardrobe(guestWardrobe);
   p.store.dropBackup(backupKey);
   if (guestOwner !== p.owner.owner && !isUser(guestOwner)) p.store.removeOwner(guestOwner);
   useAccount.getState().setFacts({ signedIn: true, expired: false, refused: false, consecutiveFailures: 0, ackedLatest: events.every((e) => e.acked), queue: p.pending().length });

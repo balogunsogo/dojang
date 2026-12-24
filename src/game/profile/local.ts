@@ -50,6 +50,8 @@ export function ownerKeys(owner: string) {
     baseline: `dojang.baseline.${owner}.v1`,
     /** Sync bookkeeping: pull cursor, last acknowledgement, open_state version. */
     sync: `dojang.sync.${owner}.v1`,
+    /** Phase 17A: fighter looks and presets (cosmetic only). */
+    wardrobe: `dojang.wardrobe.${owner}.v1`,
     backupPrefix: `dojang.backup.${owner}.`,
   };
 }
@@ -73,9 +75,12 @@ export interface SyncMeta {
   uploadedBaselines: string[];
   /** The active Open changed here and hasn't been written to open_state yet. */
   openDirty: boolean;
+  /** Phase 17A: cosmetics row version this device last saw, and an unsent local change. */
+  wardrobeVersion: number;
+  wardrobeDirty: boolean;
 }
 
-export const emptySyncMeta = (): SyncMeta => ({ cursor: null, lastSyncedAt: null, openVersion: 0, uploadedBaselines: [], openDirty: false });
+export const emptySyncMeta = (): SyncMeta => ({ cursor: null, lastSyncedAt: null, openVersion: 0, uploadedBaselines: [], openDirty: false, wardrobeVersion: 0, wardrobeDirty: false });
 
 export interface OwnerData {
   events: ProgressEvent[];
@@ -188,6 +193,15 @@ export class LocalStore {
     return this.write(ownerKeys(owner).sync, s);
   }
 
+  /** The owner's wardrobe as stored (validated by the caller). */
+  loadWardrobe(owner: string): unknown {
+    return read<unknown>(this.kv, ownerKeys(owner).wardrobe);
+  }
+
+  saveWardrobe(owner: string, w: unknown) {
+    return this.write(ownerKeys(owner).wardrobe, w);
+  }
+
   /** Snapshot before any merge, kept until the server acknowledges the combined state. */
   backup(owner: string, data: OwnerData, now = Date.now()): string {
     const key = `${ownerKeys(owner).backupPrefix}${now}`;
@@ -222,7 +236,7 @@ export class LocalStore {
   /** “Also remove my progress from this device”: this owner's keys only. */
   removeOwner(owner: string) {
     const k = ownerKeys(owner);
-    for (const key of [k.profile, k.events, k.baseline, k.sync, ...this.backupsOf(owner)]) this.remove(key);
+    for (const key of [k.profile, k.events, k.baseline, k.sync, k.wardrobe, ...this.backupsOf(owner)]) this.remove(key);
   }
 }
 

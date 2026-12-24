@@ -1,7 +1,7 @@
 // Fake Supabase (auth + PostgREST) for Playwright: no network, no real project.
 // Shared by every browser context ("device") in a run.
 export const SB = 'https://dojang-test.supabase.co';
-export const db = { users: new Map(), events: [], baselines: [], open: new Map(), clock: Date.parse('2026-12-06T12:00:00Z'), pushes: 0 };
+export const db = { users: new Map(), events: [], baselines: [], open: new Map(), cosmetics: new Map(), clock: Date.parse('2026-12-06T12:00:00Z'), pushes: 0 };
 export const CODE = '482193';
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 function sessionFor(email) {
@@ -62,6 +62,17 @@ export async function fakeSupabase(ctx) {
         const v = Number(url.searchParams.get('version').slice(3));
         if (!cur || cur.version !== v) return json(route, 200, []);
         db.open.set(uid, { active: body.active, version: v + 1 });
+        return json(route, 200, [{ version: v + 1 }]);
+      }
+    }
+    if (path === '/rest/v1/player_cosmetics') {
+      const cur = db.cosmetics.get(uid);
+      if (req.method() === 'GET') return json(route, 200, cur ? [{ wardrobe: cur.wardrobe, version: cur.version }] : []);
+      if (req.method() === 'POST') { if (cur) return json(route, 409, { code: '23505' }); db.cosmetics.set(uid, { wardrobe: body[0].wardrobe, version: 1 }); return json(route, 201, []); }
+      if (req.method() === 'PATCH') {
+        const v = Number(url.searchParams.get('version').slice(3));
+        if (!cur || cur.version !== v) return json(route, 200, []);
+        db.cosmetics.set(uid, { wardrobe: body.wardrobe, version: v + 1 });
         return json(route, 200, [{ version: v + 1 }]);
       }
     }

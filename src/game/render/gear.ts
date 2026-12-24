@@ -24,6 +24,16 @@ export interface GearColors {
   hairBack: HairBack;
   /** false = the bare-head fighter-select preview: scalp hair and ears instead of headgear. */
   headgear?: boolean;
+  /** Phase 17A cosmetics (all optional; absent = the original look). */
+  /** Collar, lapel and hem bands (null/absent: the dobok's own darker shade). */
+  trim?: THREE.Color | null;
+  /** Headgear and glove shells (absent: `gear`), and their rim / cuff accent. */
+  headgearShell?: THREE.Color;
+  headgearAccent?: THREE.Color | null;
+  gloves?: THREE.Color;
+  glovesAccent?: THREE.Color | null;
+  /** Foot protectors (absent: graphite). */
+  feet?: THREE.Color;
 }
 
 type W = [number, number][]; // [boneIndex, weight]
@@ -150,6 +160,9 @@ export function buildGear(mesh: THREE.SkinnedMesh, samples: Sample[], colors: Ge
 
   const dobok = colors.dobok;
   const shade = (base: THREE.Color, f: number) => c.copy(base).multiplyScalar(f);
+  // Trim: a band that would be the dobok's darker shade takes the trim colour instead (same vertices, no extra geometry).
+  const trim = colors.trim ?? null;
+  const band = (f: number, isBand: boolean) => (isBand && trim ? shade(trim, 0.9 + 0.1 * Math.min(1, f)) : shade(dobok, f));
 
   // ── Trousers ───────────────────────────────────────────────────────────
   for (const side of ['L', 'R'] as const) {
@@ -178,7 +191,8 @@ export function buildGear(mesh: THREE.SkinnedMesh, samples: Sample[], colors: Ge
       color: (t, a) => {
         // Outer side seam and a darker hem band.
         const seam = Math.abs(Math.sin(a)) < 0.06 && Math.cos(a) > 0;
-        return shade(dobok, (t > 0.93 ? 0.84 : 1) * (seam ? 0.86 : 0.97 + 0.03 * Math.cos(a * 5)));
+        const hem = t > (trim ? 0.87 : 0.93);
+        return band((hem ? 0.84 : 1) * (seam ? 0.86 : 0.97 + 0.03 * Math.cos(a * 5)), hem);
       },
     });
   }
@@ -231,15 +245,25 @@ export function buildGear(mesh: THREE.SkinnedMesh, samples: Sample[], colors: Ge
       const xAbs = Math.abs(p.x);
       let col = dobok;
       let f = 0.97 + 0.03 * Math.cos(a * 7 + y * 9);
+      let isBand = false;
       if (front && y > 1.24 && xAbs < vHalf) col = colors.skin;
-      else if (front && y > 1.2 && xAbs < vHalf + 0.03) f = 0.82; // lapel
+      else if (front && y > 1.2 && xAbs < vHalf + (trim ? 0.045 : 0.03)) {
+        f = 0.82; // lapel
+        isBand = true;
+      }
       // Wrap front: overlapping edge running diagonally to the belt.
-      if (front && y < 1.24 && y > 0.93 && Math.abs(p.x - (y - 0.93) * -0.2) < 0.012) f = 0.86;
-      if (y < 0.82) f *= 0.86; // hem
+      if (front && y < 1.24 && y > 0.93 && Math.abs(p.x - (y - 0.93) * -0.2) < (trim ? 0.02 : 0.012)) {
+        f = 0.86;
+        isBand = !!trim;
+      }
+      if (y < 0.82) {
+        f *= 0.86; // hem
+        isBand = true;
+      }
       // Shoulders follow the shoulder bones a little.
       const w = spineW(y);
       if (y > 1.35 && xAbs > 0.1) w.push([p.x > 0 ? iShL : iShR, 0.6 * smooth(0.1, 0.18, xAbs)]);
-      ring.push(B.vert(p, shade(col, col === colors.skin ? 1 : f), y < 0.93 ? [[iHips, 1]] : w));
+      ring.push(B.vert(p, col === colors.skin ? shade(col, 1) : band(f, isBand), y < 0.93 ? [[iHips, 1]] : w));
     }
     jacketRings.push(ring);
   }
@@ -274,7 +298,10 @@ export function buildGear(mesh: THREE.SkinnedMesh, samples: Sample[], colors: Ge
       seg: 16,
       fold: 0.03,
       up: new THREE.Vector3(0, 1, 0),
-      color: (t, a) => shade(dobok, (t > 0.92 ? 0.85 : 1) * (Math.abs(Math.cos(a) + 1) < 0.1 ? 0.88 : 0.97 + 0.03 * Math.sin(a * 5))),
+      color: (t, a) => {
+        const hem = t > (trim ? 0.86 : 0.92);
+        return band((hem ? 0.85 : 1) * (Math.abs(Math.cos(a) + 1) < 0.1 ? 0.88 : 0.97 + 0.03 * Math.sin(a * 5)), hem);
+      },
     });
   }
 
@@ -408,7 +435,8 @@ export function buildGear(mesh: THREE.SkinnedMesh, samples: Sample[], colors: Ge
     // WT-style sparring headgear: padded shell from crown to jaw, open face
     // from brow to chin, raised forehead pad, segmented crown, domed ear pads
     // with holes, a thick rolled rim, chin strap and rear fastening.
-    const gear = colors.gear;
+    const gear = colors.headgearShell ?? colors.gear;
+    const accent = colors.headgearAccent ?? null;
     const ctr = headC.clone();
     const rx = headR.x + 0.024;
     const ry = headR.y + 0.026;
@@ -471,12 +499,12 @@ export function buildGear(mesh: THREE.SkinnedMesh, samples: Sample[], colors: Ge
       pushPt(halfW - corner + Math.sin(t) * corner, browTop - corner + Math.cos(t) * corner);
     }
     for (let y = browTop - corner - 0.012; y > lowY; y -= 0.012) pushPt(halfW, y);
-    tube(B, loop, 0.012, 8, shade(gear, 0.86), [[iHead, 1]], ctr);
+    tube(B, loop, 0.012, 8, accent ? shade(accent, 0.92) : shade(gear, 0.86), [[iHead, 1]], ctr);
 
     // Domed ear pads with a dark hearing hole.
     for (const sgn of [-1, 1]) {
       const ec = new THREE.Vector3(sgn * (rx + 0.004), headC.y - 0.005, ctr.z - 0.01);
-      dome(B, ec, new THREE.Vector3(sgn, 0, 0), 0.032, 0.012, (r01) => shade(gear, r01 < 0.28 ? 0.22 : r01 < 0.4 ? 0.6 : 0.9), [[iHead, 1]]);
+      dome(B, ec, new THREE.Vector3(sgn, 0, 0), 0.032, 0.012, (r01) => (accent && r01 >= 0.28 && r01 < 0.4 ? shade(accent, 0.85) : shade(gear, r01 < 0.28 ? 0.22 : r01 < 0.4 ? 0.6 : 0.9)), [[iHead, 1]]);
     }
     // Chin strap: from the jaw ends of the rim, under the chin.
     const strapPts: THREE.Vector3[] = [];
@@ -492,6 +520,9 @@ export function buildGear(mesh: THREE.SkinnedMesh, samples: Sample[], colors: Ge
   }
 
   // ── Hand and foot protectors ───────────────────────────────────────────
+  const gloves = colors.gloves ?? colors.gear;
+  const glovesAccent = colors.glovesAccent ?? null;
+  const feet = colors.feet ?? new THREE.Color(0x2a2c30);
   for (const side of ['L', 'R'] as const) {
     const sx = side === 'L' ? 1 : -1;
     const hand = samples.filter((s) => s.bone === `DEF-hand${side}`);
@@ -502,7 +533,7 @@ export function buildGear(mesh: THREE.SkinnedMesh, samples: Sample[], colors: Ge
       hi.max(s.p);
     }
     const ctr = lo.clone().add(hi).multiplyScalar(0.5);
-    ellipsoid(B, ctr, new THREE.Vector3((hi.x - lo.x) / 2 + 0.014, (hi.y - lo.y) / 2 + 0.016, (hi.z - lo.z) / 2 + 0.014), 10, 14, (dy) => shade(colors.gear, dy > 0.2 ? 0.95 : 0.75), [[bi(`DEF-hand${side}`), 1]], -1);
+    ellipsoid(B, ctr, new THREE.Vector3((hi.x - lo.x) / 2 + 0.014, (hi.y - lo.y) / 2 + 0.016, (hi.z - lo.z) / 2 + 0.014), 10, 14, (dy, p) => (glovesAccent && Math.abs(p.x) < Math.abs(ctr.x) - 0.55 * ((hi.x - lo.x) / 2 + 0.014) ? shade(glovesAccent, 0.9) : shade(gloves, dy > 0.2 ? 0.95 : 0.75)), [[bi(`DEF-hand${side}`), 1]], -1);
     // Foot protector: a sock over instep and heel, open sole, slightly clear of the floor.
     const foot = samples.filter((s) => s.bone === `DEF-foot${side}` || s.bone === `DEF-toe${side}`);
     const fl = new THREE.Vector3(9, 9, 9);
@@ -513,7 +544,7 @@ export function buildGear(mesh: THREE.SkinnedMesh, samples: Sample[], colors: Ge
     }
     const fc = fl.clone().add(fh).multiplyScalar(0.5);
     fc.y = 0.006;
-    ellipsoid(B, fc, new THREE.Vector3((fh.x - fl.x) / 2 + 0.008, fh.y - 0.006 + 0.012, (fh.z - fl.z) / 2 - 0.02), 7, 16, (dy) => shade(new THREE.Color(0x2a2c30), dy > 0.85 ? 1.4 : 1), [[bi(`DEF-foot${side}`), 0.75], [bi(`DEF-toe${side}`), 0.25]], 0);
+    ellipsoid(B, fc, new THREE.Vector3((fh.x - fl.x) / 2 + 0.008, fh.y - 0.006 + 0.012, (fh.z - fl.z) / 2 - 0.02), 7, 16, (dy) => shade(feet, dy > 0.85 ? (feet.r > 0.5 ? 0.9 : 1.4) : 1), [[bi(`DEF-foot${side}`), 0.75], [bi(`DEF-toe${side}`), 0.25]], 0);
     void sx;
   }
 
@@ -576,7 +607,7 @@ function strap(B: Builder, x: number, zf: number, zb: number, col: THREE.Color, 
 }
 
 /** Ellipsoid (or upper part when minDy > -1) for gloves and foot protectors. */
-function ellipsoid(B: Builder, c: THREE.Vector3, r: THREE.Vector3, lat: number, lon: number, col: (dy: number) => THREE.Color, w: W, minDy: number) {
+function ellipsoid(B: Builder, c: THREE.Vector3, r: THREE.Vector3, lat: number, lon: number, col: (dy: number, p: THREE.Vector3) => THREE.Color, w: W, minDy: number) {
   const grid: number[][] = [];
   const maxTh = Math.acos(Math.max(-1, minDy));
   for (let i = 0; i <= lat; i++) {
@@ -586,7 +617,7 @@ function ellipsoid(B: Builder, c: THREE.Vector3, r: THREE.Vector3, lat: number, 
       const ph = (k / lon) * Math.PI * 2;
       const dy = Math.cos(th);
       const p = new THREE.Vector3(c.x + Math.sin(th) * Math.cos(ph) * r.x, c.y + dy * r.y, c.z + Math.sin(th) * Math.sin(ph) * r.z);
-      row.push(B.vert(p, col(dy), w));
+      row.push(B.vert(p, col(dy, p), w));
     }
     grid.push(row);
   }
