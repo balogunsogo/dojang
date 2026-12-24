@@ -51,7 +51,7 @@ export function seriesLine(v: SeriesView, peer: string): string {
 }
 
 /** One mark per game (won, lost, drawn) plus the games still to play. */
-export function SeriesTrack({ series, mine, peer, compact = false }: { series: Series; mine: Side; peer: string; compact?: boolean }) {
+export function SeriesTrack({ series, mine, peer, compact = false, formatOnly = false }: { series: Series; mine: Side; peer: string; compact?: boolean; formatOnly?: boolean }) {
   const v = seriesView(series, mine);
   const single = series.format === 'single';
   const slots = single ? 1 : v.need * 2 - 1;
@@ -59,10 +59,9 @@ export function SeriesTrack({ series, mine, peer, compact = false }: { series: S
   return (
     <div className={`series-track${compact ? ' compact' : ''}`} data-testid="series-track">
       <p className="series-line" role="status" aria-live="polite" data-testid="series-line">
-        <span>{seriesLine(v, peer)}</span>
+        {!formatOnly && <span>{seriesLine(v, peer)} · </span>}
         <span className="muted">
-          {' '}
-          · {FORMAT_LABEL[series.format]}
+          {FORMAT_LABEL[series.format]}
           {!single && ` · first to ${v.need}`}
         </span>
       </p>

@@ -228,7 +228,7 @@ kbd { font: inherit; font-weight: 600; color: var(--fg); }
 .scoreline .caption { margin: 0; }
 .result-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s5); margin-bottom: var(--s4); }
 .result-head .title { margin: 0; }
-.big-score { margin: 0; font-size: 2.75rem; line-height: 3rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.big-score { margin: 0; font-size: 2.75rem; line-height: 3rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
 .data-table th { padding: var(--s2) 0; font-size: 0.8125rem; font-weight: 600; color: var(--muted); text-align: left; border-bottom: 1px solid var(--line); }
 .data-table td { padding: var(--s3) 0; border-bottom: 1px solid var(--line); color: var(--muted); vertical-align: top; }

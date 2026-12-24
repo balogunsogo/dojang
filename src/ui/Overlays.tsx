@@ -284,7 +284,7 @@ function OnlineResult({ session, context }: { session: GameSession; context: str
         </p>
       </div>
       <div className="panel-scroll">
-        {series && <SeriesTrack series={series} mine={side} peer={peerName} />}
+        {series && <SeriesTrack series={series} mine={side} peer={peerName} formatOnly={done && !single} />}
         {session.competitive ? <CompetitiveSummary session={session} /> : <p className="body-copy">{w === null ? 'An even match.' : `${hud.names[w]} takes the match.`}</p>}
         {done && record && <CardActions record={record} />}
         <p className="caption" role="status" data-testid="online-result-status">
