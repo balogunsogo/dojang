@@ -1,3 +1,4 @@
+import { CardActions, SeriesTrack, seriesView, useSeriesRecord } from './Challenge';
 import { useEffect, useState } from 'react';
 import { audio } from '../game/audio/AudioEngine';
 import type { GameSession } from '../game/GameSession';
@@ -233,34 +234,80 @@ export function ResultOverlay({ session }: { session: GameSession }) {
   );
 }
 
-/** Online result: rematch when both agree (corners swap), back to the lobby, or leave. */
+/**
+ * Online result. Phase 17B: the result belongs to a challenge series. Mid-series
+ * the next game starts when both agree (corners swap); once the series is
+ * decided both can start a new series, and the result card can be saved or
+ * shared.
+ */
 function OnlineResult({ session, context }: { session: GameSession; context: string }) {
   const hud = useGameStore((s) => s.hud)!;
   const s = useNet();
   const w = hud.matchWinner;
-  const title = w === null ? 'Draw' : w === session.me ? 'You win' : 'You lose';
   const peerName = s.peer?.nick || 'Your friend';
+  const side = s.role === 'host' ? 'h' : 'g';
+  const series = s.series;
+  const v = series ? seriesView(series, side) : null;
+  const done = !!v?.done;
+  const single = series?.format === 'single';
+  const record = useSeriesRecord(done ? series?.uid : undefined);
+  // This match's game number: its place in the series once recorded, else the next one.
+  const idx = series ? series.games.findIndex((g) => g.n === s.matchId) : -1;
+  const gameNo = series ? (idx >= 0 ? idx + 1 : series.games.length + 1) : 1;
+  const gameWord = series && !single ? `game ${gameNo}` : '';
+  const title = w === null ? (gameWord ? `Game ${gameNo} drawn` : 'Draw') : `${w === session.me ? 'You win' : 'You lose'}${gameWord && !done ? ` ${gameWord}` : ''}`;
+  const headline = done && !single && v ? (v.winner === 'me' ? 'You win the series' : v.winner === 'them' ? `${peerName} wins the series` : 'Series drawn') : title;
+  const status = !s.peerPresent
+    ? `${peerName} left. The series is saved; it continues if they rejoin.`
+    : done
+      ? s.restart.me
+        ? `Waiting for ${peerName}…`
+        : s.restart.peer
+          ? `${peerName} wants a rematch.`
+          : 'A rematch starts a new series; corners swap.'
+      : s.rematch.me
+        ? `Waiting for ${peerName}…`
+        : s.rematch.peer
+          ? `${peerName} is ready for the next game.`
+          : 'Corners swap for the next game.';
   return (
     <MatchPanel label="Match result" testid="result">
-      <p className="context">{context} · match over</p>
+      <p className="context">
+        {context} · {done ? 'series over' : 'match over'}
+      </p>
       <div className="result-head">
-        <h1 className="title">{title}</h1>
-        <p className="big-score" aria-label={`Rounds ${hud.wins[0]} to ${hud.wins[1]}`}>
-          {hud.wins[0]} – {hud.wins[1]}
+        <h1 className="title" data-testid="result-title">
+          {headline}
+        </h1>
+        <p className="big-score" aria-label={done && !single && v ? `Series ${v.mine} to ${v.theirs}` : `Rounds ${hud.wins[0]} to ${hud.wins[1]}`}>
+          {done && !single && v ? `${v.mine} – ${v.theirs}` : `${hud.wins[0]} – ${hud.wins[1]}`}
         </p>
       </div>
       <div className="panel-scroll">
+        {series && <SeriesTrack series={series} mine={side} peer={peerName} />}
         {session.competitive ? <CompetitiveSummary session={session} /> : <p className="body-copy">{w === null ? 'An even match.' : `${hud.names[w]} takes the match.`}</p>}
-        <p className="caption" role="status">
-          {!s.peerPresent ? `${peerName} left.` : s.rematch.me ? `Waiting for ${peerName}…` : s.rematch.peer ? `${peerName} wants a rematch.` : 'Corners swap on a rematch.'}
+        {done && record && <CardActions record={record} />}
+        <p className="caption" role="status" data-testid="online-result-status">
+          {status}
         </p>
         <PromotionNote />
       </div>
       <div className="actions">
-        <PrimaryButton hint="Enter" autoFocus testid="rematch" disabled={s.rematch.me || !s.peerPresent} onClick={() => net.requestRematch()}>
-          Rematch
-        </PrimaryButton>
+        {done ? (
+          <PrimaryButton hint="Enter" autoFocus testid="rematch" disabled={s.restart.me || !s.peerPresent} onClick={() => net.requestRestart()}>
+            Rematch
+          </PrimaryButton>
+        ) : (
+          <PrimaryButton hint="Enter" autoFocus testid="rematch" disabled={s.rematch.me || !s.peerPresent} onClick={() => net.requestRematch()}>
+            {series && !single ? 'Next game' : 'Rematch'}
+          </PrimaryButton>
+        )}
         <WatchReplay onWatch={() => useReplay.getState().open({ kind: 'match' })} />
+        {!done && series && series.games.length > 0 && !single && (
+          <QuietButton onClick={() => net.requestRestart()} testid="restart-series">
+            {s.restart.me ? 'Restart asked' : s.restart.peer ? 'Agree to restart' : 'Restart series'}
+          </QuietButton>
+        )}
         <QuietButton onClick={() => net.backToLobby()} testid="to-lobby">
           Back to lobby
         </QuietButton>

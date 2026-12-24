@@ -29,6 +29,7 @@ const SHOT: Record<MenuPanel, MenuShot> = {
   controls: 'settings',
   friend: 'spar',
   online: 'spar',
+  rivals: 'spar',
   tournament: 'spar',
   bracket: 'spar',
   prematch: 'spar',

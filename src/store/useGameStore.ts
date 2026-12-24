@@ -32,6 +32,8 @@ export type MenuPanel =
   | 'controls'
   | 'friend'
   | 'online'
+  // Phase 17B: friend-challenge rivalry history
+  | 'rivals'
   // The Dojang Open (Phase 11)
   | 'tournament'
   | 'bracket'
