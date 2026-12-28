@@ -12,6 +12,9 @@ import { STAGE_NAME, STAGE_OF, venueFor } from '../game/tournament/tournament';
 import { useGameStore } from '../store/useGameStore';
 import { useTournament } from '../store/useTournament';
 import { useReplay } from '../store/useReplay';
+import { useWardrobe } from '../store/useWardrobe';
+import type { Loadout } from '../game/cosmetics/catalogue';
+import type { CharacterId } from '../game/render/characterFactory';
 import { ReplayHost, ReplayViewer } from './Replay';
 import { Hud } from './Hud';
 import { PauseMenu, ResultOverlay } from './Overlays';
@@ -36,6 +39,12 @@ function matchArena(st: ReturnType<typeof useGameStore.getState>): ArenaId {
   if (st.tournament) return venueFor(STAGE_OF[st.tournament.bout]);
   if (st.versus?.kind === 'online') return toArenaId(st.versus.arena);
   return toArenaId(st.settings.arena);
+}
+
+/** Looks for both corners: the local player's in their corner, the default in the other. */
+function myLooks(me: 0 | 1, id: CharacterId): [Loadout | null, Loadout | null] {
+  const look = useWardrobe.getState().look(id);
+  return me === 0 ? [look, null] : [null, look];
 }
 
 function SessionDriver({ input, input2, onReady }: { input: InputManager; input2: InputManager | null; onReady: (s: GameSession) => void }) {
@@ -81,6 +90,8 @@ function SessionDriver({ input, input2, onReady }: { input: InputManager; input2
             netHold: () => net.holding,
           }
         : {}),
+      // Phase 17A: this device's player wears their look (the other corner: its default; see docs/PHASE_17.md).
+      looks: myLooks(versus?.me ?? 0, versus ? versus.characters[versus.me] : (tournament?.fighter ?? st.progress.fighter)),
       callbacks: {
         onTrainingHud: (h) => useGameStore.getState().setTrainingHud(h),
         onTrainingEnd: (r) => useGameStore.getState().finishTraining(r),

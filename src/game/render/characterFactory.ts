@@ -6,6 +6,7 @@ import type { FighterStats } from '../combat/Fighter';
 import { FACES } from './face';
 import { buildGear } from './gear';
 import type { HairBack, HairStyle } from './hair';
+import type { Look } from '../cosmetics/look';
 
 export const FIGHTER_URL = `${import.meta.env?.BASE_URL ?? '/'}assets/fighter.glb`;
 
@@ -111,8 +112,14 @@ export interface CharacterInstance {
  * Build one fighter: clone the shared CC0 mannequin, colour its skin, and
  * dress it with a fitted dobok, belt, hogu, headgear, gloves and foot
  * protectors (gear.ts): two skinned draw calls on one skeleton, no textures.
+ *
+ * `opts.look` (Phase 17A, cosmetics/look.ts) recolours hair, dobok, trim,
+ * headgear, gloves and foot protectors and picks the hair pieces: the same
+ * vertices and draw calls, only different colours. The group transform,
+ * skeleton and clips never depend on it. The belt is always `belt`.
  */
-export function createCharacter(gltf: GLTF, def: CharacterDef, corner: 'chung' | 'hong', belt: BeltColor, opts: { headgear?: boolean } = {}): CharacterInstance {
+export function createCharacter(gltf: GLTF, def: CharacterDef, corner: 'chung' | 'hong', belt: BeltColor, opts: { headgear?: boolean; look?: Look | null } = {}): CharacterInstance {
+  const look = opts.look ?? null;
   const model = cloneSkinned(gltf.scene);
   let mesh: THREE.SkinnedMesh | null = null;
   model.traverse((o) => {
@@ -122,7 +129,7 @@ export function createCharacter(gltf: GLTF, def: CharacterDef, corner: 'chung' |
   const skinned = mesh as THREE.SkinnedMesh;
   skinned.geometry = skinned.geometry.clone();
   model.updateMatrixWorld(true);
-  const samples = paintVertexColors(skinned, def, corner, belt);
+  const samples = paintVertexColors(skinned, def, corner, belt, look);
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.0 });
   skinned.material = material;
   skinned.castShadow = true;
@@ -132,15 +139,25 @@ export function createCharacter(gltf: GLTF, def: CharacterDef, corner: 'chung' |
   // skinned mesh on the same skeleton (see gear.ts).
   const lin = (hex: string) => new THREE.Color(hex).convertSRGBToLinear();
   const gearGeo = buildGear(skinned, samples, {
-    dobok: lin(def.dobok),
+    dobok: lin(look?.dobok ?? def.dobok),
     skin: lin(def.skin),
     gear: lin(CORNER_COLORS[corner]),
     belt: lin(BELT_COLORS[belt]),
-    hair: lin(def.hair),
-    face: FACES[def.id],
-    hairStyle: def.hairStyle,
-    hairBack: def.hairBack,
+    hair: lin(look?.hair ?? def.hair),
+    face: look ? { ...FACES[def.id], beard: look.beard } : FACES[def.id],
+    hairStyle: look?.hairStyle ?? def.hairStyle,
+    hairBack: look?.hairBack ?? def.hairBack,
     headgear: opts.headgear,
+    ...(look
+      ? {
+          trim: look.trim ? lin(look.trim) : null,
+          headgearShell: lin(look.headgear),
+          headgearAccent: look.headgearAccent ? lin(look.headgearAccent) : null,
+          gloves: lin(look.gloves),
+          glovesAccent: look.glovesAccent ? lin(look.glovesAccent) : null,
+          feet: lin(look.feet),
+        }
+      : {}),
   });
   const gearMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, side: THREE.DoubleSide });
   const gearMesh = new THREE.SkinnedMesh(gearGeo, gearMat);
@@ -180,7 +197,7 @@ export function createCharacter(gltf: GLTF, def: CharacterDef, corner: 'chung' |
   };
 }
 
-function paintVertexColors(mesh: THREE.SkinnedMesh, def: CharacterDef, corner: 'chung' | 'hong', belt: BeltColor): { p: THREE.Vector3; bone: string }[] {
+function paintVertexColors(mesh: THREE.SkinnedMesh, def: CharacterDef, corner: 'chung' | 'hong', belt: BeltColor, look: Look | null): { p: THREE.Vector3; bone: string }[] {
   const geo = mesh.geometry;
   const pos = geo.getAttribute('position');
   const si = geo.getAttribute('skinIndex');
@@ -193,12 +210,12 @@ function paintVertexColors(mesh: THREE.SkinnedMesh, def: CharacterDef, corner: '
   bones[headIdx].getWorldPosition(head);
 
   const skin = new THREE.Color(def.skin).convertSRGBToLinear();
-  const dobok = new THREE.Color(def.dobok).convertSRGBToLinear();
+  const dobok = new THREE.Color(look?.dobok ?? def.dobok).convertSRGBToLinear();
   const dobokShade = dobok.clone().multiplyScalar(0.9);
   const gear = new THREE.Color(CORNER_COLORS[corner]).convertSRGBToLinear();
   const gearDark = gear.clone().multiplyScalar(0.55);
   const beltC = new THREE.Color(BELT_COLORS[belt]).convertSRGBToLinear();
-  const hair = new THREE.Color('#1b1512').convertSRGBToLinear();
+  const hair = new THREE.Color(look && look.hair !== def.hair ? look.hair : '#1b1512').convertSRGBToLinear();
 
   const boneMats = bones.map((b, i) => b.matrixWorld.clone().multiply(mesh.skeleton.boneInverses[i]));
   // Phase 10: the mannequin's head is flat-fronted with hard corners, which

@@ -6,6 +6,15 @@ import { type MenuPanel, useGameStore } from '../store/useGameStore';
 import { bracketInView, useTournament } from '../store/useTournament';
 import { nextPlayerBout, opponentIn } from '../game/tournament/tournament';
 import type { BeltColor, CharacterId } from '../game/render/characterFactory';
+import { resolveLook } from '../game/cosmetics/look';
+import { effectiveLoadout } from '../game/cosmetics/wardrobe';
+import { useLockerPreview, useWardrobe } from '../store/useWardrobe';
+
+/** The menu shows a look as worn outside a match: the chosen colours, Chung corner. */
+const menuLook = (id: CharacterId) => {
+  const w = useWardrobe.getState();
+  return resolveLook(id, 'chung', effectiveLoadout(id, w.wardrobe.equipped[id], w.unlocked), false);
+};
 
 const AI_BELT = { easy: 'white', normal: 'red', hard: 'black' } as const satisfies Record<string, BeltColor>;
 
@@ -14,6 +23,7 @@ const SHOT: Record<MenuPanel, MenuShot> = {
   spar: 'spar',
   training: 'training',
   fighter: 'fighter',
+  locker: 'locker',
   progress: 'progress',
   settings: 'settings',
   controls: 'settings',
@@ -91,13 +101,20 @@ export function MenuBackdrop() {
   const cast = useOpenCast(panel, menuFighter);
   const fighter = cast.fighter;
   const oppKey = cast.opponent ? `${cast.opponent.id}:${cast.opponent.belt}` : '';
+  // Phase 17A: the player's look (any wardrobe or unlock change), and the Customize preview.
+  const wardrobe = useWardrobe((s) => s.wardrobe);
+  const unlocked = useWardrobe((s) => s.unlocked);
+  const lookSig = JSON.stringify(effectiveLoadout(fighter, wardrobe.equipped[fighter], unlocked));
+  const previewHeadgear = useLockerPreview((s) => s.headgear);
+  const previewYaw = useLockerPreview((s) => s.yaw);
 
   useEffect(() => {
     if (!enabled || !canvas.current || !webglAvailable() || new URLSearchParams(location.search).has('nomenu3d')) return;
     let s: MenuStage;
     try {
       const st = useGameStore.getState();
-      s = new MenuStage(canvas.current, { quality: resolveQuality(quality), fighter, belt: st.progress.belt, reducedMotion: prefersReducedMotion() });
+      s = new MenuStage(canvas.current, { quality: resolveQuality(quality), fighter, belt: st.progress.belt, reducedMotion: prefersReducedMotion(), look: menuLook(fighter) });
+      s.lookFor = menuLook;
     } catch {
       return; // Context creation failed: keep the still backdrop.
     }
@@ -118,7 +135,8 @@ export function MenuBackdrop() {
   // Entering or leaving Choose fighter swaps the player's headgear: hide it behind the dim.
   useEffect(() => {
     const shot = SHOT[panel];
-    const swap = (shot === 'fighter') !== (lastShot.current === 'fighter') && lastShot.current !== null;
+    const bareShot = (s: MenuShot | null) => s === 'fighter' || (s === 'locker' && !useLockerPreview.getState().headgear);
+    const swap = bareShot(shot) !== bareShot(lastShot.current) && lastShot.current !== null;
     lastShot.current = shot;
     if (swap) behindDim(() => stage.current?.setShot(shot));
     else stage.current?.setShot(shot);
@@ -127,10 +145,25 @@ export function MenuBackdrop() {
   useEffect(() => {
     const st = stage.current;
     if (!st) return;
-    if (st.bare) behindDim(() => st.setFighter(fighter, belt));
-    else st.setFighter(fighter, belt);
+    if (st.bare) behindDim(() => st.setFighter(fighter, belt, menuLook(fighter)));
+    else st.setFighter(fighter, belt, menuLook(fighter));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fighter, belt]);
+  // A look change shows at once (no dim): the customization preview is live.
+  useEffect(() => {
+    stage.current?.setFighter(fighter, belt, menuLook(fighter));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lookSig]);
+  useEffect(() => {
+    const st = stage.current;
+    if (!st) return;
+    if (panel === 'locker') behindDim(() => st.setPreviewHeadgear(previewHeadgear));
+    else st.setPreviewHeadgear(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewHeadgear, panel]);
+  useEffect(() => {
+    if (stage.current) stage.current.previewYaw = panel === 'locker' ? previewYaw : 0;
+  }, [previewYaw, panel]);
   useEffect(() => {
     const st = stage.current;
     if (!st) return;

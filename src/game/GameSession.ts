@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Loadout } from './cosmetics/catalogue';
+import { cornerLocked, type Look, resolveLook } from './cosmetics/look';
 import { AIController, type Difficulty } from './ai/AIController';
 import { FighterAnimator } from './anim/FighterAnimator';
 import { audio } from './audio/AudioEngine';
@@ -81,6 +83,12 @@ export interface SessionOptions {
   names?: [string, string];
   /** Cosmetic arena (Phase 13). Never enters the simulation; unknown or missing → the Dojang. */
   arena?: ArenaId;
+  /**
+   * Phase 17A: each corner's chosen look (null: the fighter's default).
+   * Presentation only: it reaches createCharacter and the replay meta,
+   * never the CombatWorld, rules, AI or netcode.
+   */
+  looks?: [Loadout | null, Loadout | null];
   callbacks: SessionCallbacks;
 }
 
@@ -207,11 +215,19 @@ export class GameSession {
       couch: this.o.opponent === 'local',
       boundary: this.world.rules.boundary,
       arena: this.arena,
+      looks: this.looks,
       // Advanced drills only (core training replays are unchanged).
       ...(this.training?.script ? { activity: this.training.result().activity } : {}),
     });
     this.o.callbacks.onRecorder?.(r);
     return r;
+  }
+
+  /** Resolved looks for both corners; red/blue gear is kept in Competitive and against a friend. */
+  private get looks(): [Look, Look] {
+    const lock = cornerLocked(this.o.mode, this.o.opponent === 'local' || this.o.opponent === 'online');
+    const corners = ['chung', 'hong'] as const;
+    return [0, 1].map((i) => resolveLook(this.defs[i].id, corners[i], this.o.looks?.[i] ?? null, lock)) as [Look, Look];
   }
 
   private beltOf(i: 0 | 1): BeltColor {
@@ -231,9 +247,10 @@ export class GameSession {
     this.o.scene.add(this.env.group);
     this.restoreArena = applyArena(this.o.scene, this.o.gl, this.env);
     const corners = ['chung', 'hong'] as const;
+    const looks = this.looks;
     for (let i = 0; i < 2; i++) {
       const belt: BeltColor = this.beltOf(i as 0 | 1);
-      const c = createCharacter(gltf, this.defs[i], corners[i], belt);
+      const c = createCharacter(gltf, this.defs[i], corners[i], belt, { look: looks[i] });
       this.o.scene.add(c.group);
       this.chars.push(c);
       this.anims.push(new FighterAnimator(c.group, c.model, c.clips, i + 1));

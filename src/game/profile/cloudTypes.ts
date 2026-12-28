@@ -53,6 +53,10 @@ export interface CloudApi {
   getOpenState(userId: string): Promise<{ active: ActiveOpen | null; version: number }>;
   /** Write the active Open if the server's version still equals `version`; throws 'conflict' otherwise. */
   putOpenState(userId: string, active: ActiveOpen | null, version: number): Promise<number>;
+  /** Phase 17A: the account's wardrobe (cosmetics) and its row version (0: no row yet). */
+  getWardrobe(userId: string): Promise<{ wardrobe: unknown; version: number }>;
+  /** Write the wardrobe if the server's version still equals `version`; throws 'conflict' otherwise. */
+  putWardrobe(userId: string, wardrobe: unknown, version: number): Promise<number>;
   /** Called when the session is refreshed, lost or can't be refreshed. */
   onAuthChange(cb: (s: CloudSession | null, reason: 'signed-in' | 'signed-out' | 'refreshed' | 'expired') => void): () => void;
 }

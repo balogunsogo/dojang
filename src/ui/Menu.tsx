@@ -1,4 +1,4 @@
-import { type KeyboardEvent as ReactKeyboardEvent, lazy, Suspense, useState } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, lazy, Suspense, useEffect, useState } from 'react';
 import type { Difficulty } from '../game/ai/AIController';
 import { audio } from '../game/audio/AudioEngine';
 import { BELT_REQUIREMENTS, nextBelt, type Progress } from '../game/progress/progress';
@@ -21,7 +21,7 @@ const Merge = lazy(() => screens().then((m) => ({ default: m.Merge })));
 const Account = lazy(() => screens().then((m) => ({ default: m.Account })));
 import { useAccount } from '../store/useAccount';
 import { isUser } from '../game/profile/local';
-import { BeltMarker, GroupLabel, Hints, Menu as MenuList, type MenuEntry, OptionGroup, OptionRow, PrimaryButton, ScreenShell, Segmented, useGamepadNav, Wordmark } from './kit';
+import { BeltMarker, GroupLabel, Hints, Menu as MenuList, type MenuEntry, OptionGroup, OptionRow, PrimaryButton, QuietButton, ScreenShell, Segmented, useGamepadNav, Wordmark } from './kit';
 import { MenuBackdrop, prefersReducedMotion } from './MenuBackdrop';
 import { DIFFS } from './levels';
 import { PwaHint } from './PwaHint';
@@ -29,6 +29,7 @@ import { FriendSetup, OnlineLobby } from './Friend';
 import { Bracket, Champion, homeItem, OpenHistory, PreMatch, TournamentEntry } from './Tournament';
 import { useTournament } from '../store/useTournament';
 import { ControlsReference, SettingsPanel } from './SettingsPanel';
+import { Locker } from './Locker';
 
 
 
@@ -106,6 +107,8 @@ export function Menu() {
         ? () => go('tournament')
         : panel === 'fighter'
           ? fighterBack
+          : panel === 'locker'
+            ? () => go('fighter')
           : panel === 'code'
             ? () => go('connect')
             : panel === 'connect' || panel === 'account'
@@ -126,6 +129,7 @@ export function Menu() {
         {panel === 'friend' && <FriendSetup onBack={home} leave={leave} go={go} />}
         {panel === 'online' && <OnlineLobby onBack={() => go('friend')} />}
         {panel === 'fighter' && <FighterSelect onBack={fighterBack} go={go} />}
+        {panel === 'locker' && <Locker onBack={() => go('fighter')} />}
         {panel === 'tournament' && <TournamentEntry onBack={home} go={go} />}
         {panel === 'bracket' && <Bracket go={go} />}
         {panel === 'prematch' && <PreMatch go={go} leave={leave} />}
@@ -443,6 +447,16 @@ function FighterSelect({ onBack, go }: { onBack(): void; go(p: MenuPanel): void 
     const i = ROSTER.indexOf(progress.fighter);
     pick(ROSTER[(i + 3) % ROSTER.length]);
   };
+  // C opens Customize (as the hint says).
+  useEffect(() => {
+    const k = (e: globalThis.KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || (e.key !== 'c' && e.key !== 'C')) return;
+      e.preventDefault();
+      go('locker');
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [go]);
   const confirm = () => {
     if (pressed) return;
     setPressed(true);
@@ -463,6 +477,9 @@ function FighterSelect({ onBack, go }: { onBack(): void; go(p: MenuPanel): void 
             <PrimaryButton onClick={confirm} hint="Enter" testid="fighter-confirm">
               Fight as {c.short}
             </PrimaryButton>
+            <QuietButton onClick={() => go('locker')} hint="C" testid="fighter-customize">
+              Customize {c.short}
+            </QuietButton>
           </div>
         }
       >
@@ -522,6 +539,7 @@ function FighterSelect({ onBack, go }: { onBack(): void; go(p: MenuPanel): void 
           items={[
             ['↑↓', 'Fighter'],
             ['Enter', 'Confirm'],
+            ['C', 'Customize'],
             ['Esc', 'Back'],
           ]}
         />

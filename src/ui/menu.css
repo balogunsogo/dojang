@@ -668,3 +668,77 @@ kbd.pad { font-family: var(--font-ui); letter-spacing: 0; }
   .adv-results .foot-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s3); }
   .adv-results .foot-row .btn-quiet { justify-content: center; }
 }
+
+/* ── Customize (Phase 17A): the look, live on the stage behind ─────── */
+.menu-root.at-screen:has(.locker) .scrim { background: linear-gradient(90deg, rgb(21 18 15 / .9) 0%, rgb(21 18 15 / .76) 36%, rgb(21 18 15 / 0) 56%); }
+.locker-turn { position: absolute; inset: 0; z-index: 0; cursor: grab; touch-action: none; }
+.locker-turn:active { cursor: grabbing; }
+/* Only the panel's own controls take pointers; the rest of the screen turns the fighter. */
+.screen.locker { pointer-events: none; z-index: 1; }
+.screen.locker > * { pointer-events: auto; }
+.locker .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.locker-view { display: flex; align-items: center; gap: var(--s1); margin: 0 0 var(--s3); }
+.locker-view .btn-quiet { min-width: 44px; justify-content: center; margin-left: 0; font-size: 1.25rem; }
+.locker-toggle { display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; margin-left: var(--s3); font-size: 0.9375rem; color: var(--muted); cursor: pointer; }
+.locker-toggle input { width: 16px; height: 16px; accent-color: var(--brass); }
+.locker-panel { animation: detail-in var(--t-base) var(--ease) both; }
+.locker-slot .group-label { margin: var(--s5) 0 var(--s2); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); }
+.chip { display: inline-flex; align-items: center; gap: var(--s2); min-height: 40px; padding: 0 var(--s3); background: none; border: 0; border-radius: var(--radius, 2px); box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted); font-size: 0.9375rem; font-weight: 500; transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.chip:hover:not(.locked) { color: var(--fg); background: var(--surface-hover); }
+.chip.on { color: var(--fg); background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--fg); }
+.chip.locked { color: var(--faint); cursor: not-allowed; box-shadow: inset 0 0 0 1px var(--line); background: none; }
+.chip.locked .sw { opacity: .35; }
+.chip .lock { flex: none; margin-left: 2px; }
+.chip .sw { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / .45), inset 0 0 0 1px rgb(255 255 255 / .12); flex: none; }
+.locked-note { margin-top: var(--s2); color: var(--faint); }
+.locker-note { margin-top: var(--s6); color: var(--faint); }
+.locker .belt-line { display: flex; align-items: center; gap: var(--s2); }
+.locker-foot { display: flex; align-items: center; gap: var(--s4); }
+.locker-foot .btn-primary { flex: 1; width: auto; }
+.locker-foot .btn-quiet { flex: none; margin-left: 0; }
+.presets, .rewards { list-style: none; margin: var(--s4) 0 0; padding: 0; }
+.presets li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 var(--s3); padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+.presets .name { font-size: 1.0625rem; font-weight: 500; color: var(--fg); }
+.presets li:not(:has(.actions .btn-quiet:nth-child(2))) .name { color: var(--muted); }
+.presets .state { font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+.presets .actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 var(--s4); margin-left: var(--s2); }
+.presets .btn-quiet { min-height: 40px; font-size: 0.9375rem; }
+.rewards li { display: flex; flex-direction: column; gap: 2px; padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+.rewards .name { font-size: 1rem; font-weight: 500; color: var(--fg); }
+.rewards li.locked .name { color: var(--muted); }
+.rewards .how { font-size: 0.875rem; color: var(--muted); }
+.rewards li.earned .how { color: var(--fg); }
+.fighter-select .confirm { display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .locker-panel { animation: none; } }
+@media (max-width: 599px) and (orientation: portrait) {
+  .menu-root.at-screen:has(.locker) .scrim { background: linear-gradient(180deg, rgb(21 18 15 / .55) 0%, rgb(21 18 15 / 0) 14%), linear-gradient(0deg, rgb(21 18 15 / .96) 0%, rgb(21 18 15 / .92) 52%, rgb(21 18 15 / 0) 64%); }
+  .screen.locker { padding-top: calc(36vh + var(--sat)); padding-bottom: calc(20px + var(--sab)); }
+  .locker .screen-head .btn-back { position: absolute; top: calc(36px + var(--sat)); left: calc(var(--edge) + var(--sal) - 10px); width: 44px; justify-content: center; font-size: 1.25rem; }
+  .locker .screen-head .btn-back .lbl, .locker .screen-head .context { display: none; }
+  .locker .screen-head .title { margin-bottom: var(--s2); font-size: 1.75rem; line-height: 2.25rem; }
+  .locker-view { position: absolute; top: calc(36px + var(--sat)); right: calc(var(--edge) + var(--sar)); margin: 0; }
+  .locker-toggle { margin-left: var(--s1); }
+  .locker-toggle span { font-size: 0.8125rem; }
+  .locker .segmented button { padding: 0 var(--s2); font-size: 0.9375rem; }
+  .locker-slot .group-label { margin: var(--s4) 0 var(--s2); }
+  .chip { min-height: 40px; font-size: 0.875rem; }
+  .locker .screen-foot { padding-top: var(--s3); }
+  .fighter-select .confirm .btn-quiet { font-size: 0.9375rem; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .menu-root.at-screen:has(.locker) .scrim { background: linear-gradient(90deg, rgb(21 18 15 / .92) 0%, rgb(21 18 15 / .82) 44%, rgb(21 18 15 / 0) 66%); }
+  .screen.locker { width: min(100%, calc(440px + 2 * var(--edge) + var(--sal))); padding-top: calc(var(--s3) + var(--sat)); padding-bottom: calc(var(--s3) + var(--sab)); }
+  .locker .screen-head { display: flex; align-items: center; gap: var(--s2); height: 44px; margin-left: -10px; }
+  .locker .screen-head .btn-back { width: 44px; min-height: 44px; justify-content: center; font-size: 1.25rem; margin: 0; }
+  .locker .screen-head .btn-back .lbl, .locker .screen-head .context { display: none; }
+  .locker .screen-head .title { margin: 0; font-size: 1.5rem; line-height: 2rem; }
+  .locker-view { position: absolute; top: calc(var(--s3) + var(--sat)); right: calc(var(--edge) + var(--sar)); margin: 0; }
+  .locker .segmented button { min-height: 38px; padding: 0 var(--s2); font-size: 0.875rem; }
+  .locker-slot .group-label { margin: var(--s3) 0 var(--s1); }
+  .chip { min-height: 34px; padding: 0 var(--s2); font-size: 0.8125rem; }
+  .locker .screen-foot { padding-top: var(--s2); }
+  .locker .btn-primary { min-height: 44px; }
+  .locker-note { display: none; }
+}

@@ -9,9 +9,12 @@ import { type BeltColor, CHARACTERS, type CharacterId, nextFighter, ROSTER, type
 import { buildDojang, type DojangHandle } from '../render/Dojang';
 import type { QualityProfile } from '../render/quality';
 import { TrainingRules } from '../training/TrainingRules';
+import type { Look } from '../cosmetics/look';
+
+const lookId = (l: Look | null | undefined) => (l ? Object.values(l).join('|') : 'default');
 
 /** Camera shots used behind each menu panel. */
-export type MenuShot = 'home' | 'spar' | 'training' | 'fighter' | 'progress' | 'settings';
+export type MenuShot = 'home' | 'spar' | 'training' | 'fighter' | 'locker' | 'progress' | 'settings';
 
 interface Shot {
   pos: THREE.Vector3;
@@ -29,6 +32,8 @@ const SHOTS: Record<MenuShot, Shot> = {
   training: { pos: v(2.3, 1.45, 1.6), target: v(-1.4, 1.05, -3.4), fov: 42 },
   // Head to shin, face never cropped (Phase 10).
   fighter: { pos: v(-2.9, 1.32, 0.35), target: v(0, 1.1, -1.3), fov: 34 },
+  // Phase 17A customization: head to foot protectors, the fighter turning in place.
+  locker: { pos: v(-3.3, 1.1, -0.55), target: v(0, 0.92, -1.3), fov: 36 },
   progress: { pos: v(-4.2, 1.65, 1.9), target: v(-6.9, 1.55, -0.6), fov: 40 },
   settings: { pos: v(4.6, 3.1, 4.4), target: v(0, 0.9, 0), fov: 44 },
 };
@@ -48,6 +53,8 @@ export interface MenuStageOptions {
   fighter: CharacterId;
   belt: Belt;
   reducedMotion: boolean;
+  /** Phase 17A: the player's look (null: the fighter's default). */
+  look?: Look | null;
 }
 
 /**
@@ -135,8 +142,8 @@ export class MenuStage {
   }
 
   /** A fighter instance from the cache, built on first use. */
-  private instance(id: CharacterId, corner: 'chung' | 'hong', belt: BeltColor, headgear: boolean): Cached {
-    const key = `${id}:${corner}:${belt}:${headgear ? 'on' : 'off'}`;
+  private instance(id: CharacterId, corner: 'chung' | 'hong', belt: BeltColor, headgear: boolean, look: Look | null = null): Cached {
+    const key = `${id}:${corner}:${belt}:${headgear ? 'on' : 'off'}:${lookId(look)}`;
     let c = this.cache.get(key);
     if (c) {
       // Most recently used goes last (eviction takes the oldest).
@@ -144,7 +151,7 @@ export class MenuStage {
       this.cache.set(key, c);
       return c;
     }
-    const inst = createCharacter(this.gltf!, CHARACTERS[id], corner, belt, { headgear });
+    const inst = createCharacter(this.gltf!, CHARACTERS[id], corner, belt, { headgear, look });
     inst.group.visible = false;
     this.scene.add(inst.group);
     c = { inst, anim: new FighterAnimator(inst.group, inst.model, inst.clips, corner === 'chung' ? 7 : 8, { floorProbe: false }) };
@@ -169,13 +176,13 @@ export class MenuStage {
   private showFighters() {
     if (!this.gltf) return;
     const me = this.o.fighter;
-    const bare = this.shotName === 'fighter';
+    const bare = this.bare;
     // The opponent is out of frame in the fighter shot: it follows the
     // selection when the camera next shows it (behind the same dim), so the
     // cache holds six previews plus one or two opponents, never rebuilding.
     const opp = this.opp ?? { id: nextFighter(me), belt: 'black' as BeltColor };
     const opponent = bare && this.active[1] ? this.active[1] : this.instance(opp.id, 'hong', opp.belt, true);
-    const next: [Cached, Cached] = [this.instance(me, 'chung', this.o.belt, !bare), opponent];
+    const next: [Cached, Cached] = [this.instance(me, 'chung', this.o.belt, !bare, this.o.look ?? null), opponent];
     for (let i = 0; i < 2; i++) {
       if (this.active[i] === next[i]) continue;
       if (this.active[i]) this.active[i]!.inst.group.visible = false;
@@ -205,7 +212,7 @@ export class MenuStage {
       if (this.disposed) return;
       const id = this.prebuild.shift();
       if (!id) return;
-      this.instance(id, 'chung', this.o.belt, false);
+      this.instance(id, 'chung', this.o.belt, false, id === this.o.fighter ? (this.o.look ?? null) : (this.lookFor?.(id) ?? null));
       // Keep the active pair most recently used, so the cache never evicts them.
       for (const a of this.active) if (a) this.touch(a);
       idle(next);
@@ -249,22 +256,36 @@ export class MenuStage {
   }
 
   /** Show another fighter (a cached instance: no rebuild once built). */
-  setFighter(id: CharacterId, belt: Belt) {
-    if (id === this.o.fighter && belt === this.o.belt) return;
-    this.o = { ...this.o, fighter: id, belt };
+  setFighter(id: CharacterId, belt: Belt, look: Look | null = this.o.look ?? null) {
+    if (id === this.o.fighter && belt === this.o.belt && lookId(look) === lookId(this.o.look)) return;
+    this.o = { ...this.o, fighter: id, belt, look };
     this.showFighters();
   }
 
-  /** The player's headgear is off only in the fighter shot; the face light follows it. */
+  /** Looks for the fighter-select prebuild (each fighter's own saved look). */
+  lookFor: ((id: CharacterId) => Look | null) | null = null;
+
+  /** Customization preview: headgear on or off, and the fighter's turn (radians, added to its facing). */
+  private previewHeadgear = false;
+  previewYaw = 0;
+  setPreviewHeadgear(on: boolean) {
+    if (on === this.previewHeadgear) return;
+    const was = this.bare;
+    this.previewHeadgear = on;
+    if (this.bare !== was) this.showFighters();
+  }
+
+  /** The player's headgear is off in the fighter shot (and in the locker unless previewing it); the face light follows it. */
   get bare() {
-    return this.shotName === 'fighter';
+    return this.shotName === 'fighter' || (this.shotName === 'locker' && !this.previewHeadgear);
   }
 
   setShot(s: MenuShot) {
     const wasBare = this.bare;
     this.shotName = s;
     this.shot = SHOTS[s];
-    if (this.faceLight) this.faceLight.intensity = s === 'fighter' ? 9 : 0;
+    if (this.faceLight) this.faceLight.intensity = s === 'fighter' || s === 'locker' ? 9 : 0;
+    if (s !== 'locker') this.previewYaw = 0;
     if (s === 'fighter') this.schedulePrebuild();
     if (this.bare !== wasBare) this.showFighters();
     if (this.o.reducedMotion) {
@@ -309,7 +330,8 @@ export class MenuStage {
       ia.moveZ = ib.moveZ = 0;
       if (!this.o.reducedMotion && (this.nextMove -= DT) <= 0) {
         this.nextMove = 5 + this.rng() * 4;
-        const who = this.rng() < 0.6 ? 0 : 1;
+        // In the locker the player stands still to be looked at.
+        const who = this.shotName === 'locker' || this.rng() >= 0.6 ? 1 : 0;
         this.intents[who].attack = SHADOW_KICKS[Math.floor(this.rng() * SHADOW_KICKS.length)];
       }
       // Drift back to the marks so the composition holds (well out of range).
@@ -321,7 +343,7 @@ export class MenuStage {
       w.events.length = 0;
     }
     // Only the two fighters on the mats animate; cached ones stay hidden and idle.
-    w.fighters.forEach((f, i) => this.active[i]?.anim.update(f, 0, f.x, f.z, f.yaw, dt));
+    w.fighters.forEach((f, i) => this.active[i]?.anim.update(f, 0, f.x, f.z, f.yaw + (i === 0 ? this.previewYaw : 0), dt));
 
     // Camera: ease toward the panel's shot with a slow handheld drift.
     const k = 1 - Math.exp(-dt * 2.4);

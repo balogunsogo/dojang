@@ -19,6 +19,8 @@ export type MenuPanel =
   | 'spar'
   | 'training'
   | 'fighter'
+  // Phase 17A: customize the selected fighter's look
+  | 'locker'
   | 'progress'
   // Phase 14: sign-in and account (lazy-loaded screens)
   | 'connect'
