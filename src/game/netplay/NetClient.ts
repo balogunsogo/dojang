@@ -3,6 +3,7 @@ import type { ArenaId } from '../render/arenas/ids';
 import type { Belt } from '../progress/progress';
 import { type CharacterId, isCharacterId } from '../render/characterFactory';
 import type { NetMsg } from './Rollback';
+import { type GameResult, type Series, type SeriesFormat, addResult, FORMATS, isDone, mergeSeries, newSeries, sameSeries, sanitizeSeries } from '../challenge/series';
 
 /** Multiplayer server (a Cloudflare Worker). Online play is hidden when unset. */
 export const NET_URL = (import.meta.env.VITE_NET_URL as string | undefined)?.replace(/\/$/, '') ?? '';
@@ -14,9 +15,10 @@ export const BUILD_ID: string = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ 
  * Online input protocol. Raised when the encoded intent changes meaning
  * (Phase 16: 5-bit attack field, new techniques). It is part of the version
  * the room server compares, so even two `dev` builds of different protocols
- * are refused before a match starts.
+ * are refused before a match starts. Phase 17B (3): friend-challenge series
+ * messages and the series result flow.
  */
-export const NET_PROTOCOL = 2;
+export const NET_PROTOCOL = 3;
 /** What the room server compares between host and guest (at most 32 characters). */
 export const NET_VERSION = `p${NET_PROTOCOL}.${BUILD_ID}`.slice(0, 32);
 
@@ -42,6 +44,8 @@ export interface PeerInfo {
   input: InputKind;
   /** Set when this client can't load the other player's fighter (different roster): the match is blocked until someone refreshes. */
   incompatible?: boolean;
+  /** Phase 17B: an opaque random id for rivalry history (never an account id or a room credential). */
+  rid?: string;
 }
 export interface MatchCfg {
   mode: 'arcade' | 'competitive';
@@ -52,6 +56,8 @@ export interface MatchCfg {
    * send an id this build doesn't know; both play in the Dojang.
    */
   arena?: ArenaId;
+  /** Phase 17B: the challenge format (the host's choice; best of 5 by default). */
+  series?: SeriesFormat;
 }
 
 export interface NetState {
@@ -84,6 +90,14 @@ export interface NetState {
   pause: { by: 'me' | 'peer'; until: number } | null;
   /** After a resume, play continues at this time (a short countdown on both screens). */
   resumeAt: number | null;
+  /** Phase 17B: the challenge series in this room (null for a guest until the host's copy arrives). */
+  series: Series | null;
+  /** Both players must agree to restart the series (or start a new one once it is over). */
+  restart: { me: boolean; peer: boolean };
+  /** A one-off message for the lobby (a game that was not counted). */
+  notice: string | null;
+  /** The friend this challenge is against (kept after they drop, and across a resume) for rivalry history. */
+  rival: { rid: string; nick: string } | null;
 }
 
 type Msg =
@@ -101,7 +115,14 @@ type Msg =
   | { t: 'rematch'; on: boolean }
   | { t: 'pause'; on: boolean }
   | { t: 'lobby' }
-  | { t: 'bye' };
+  | { t: 'bye' }
+  /** Phase 17B: the sender's copy of the series (merged by match id). */
+  | { t: 'series'; s: unknown }
+  | { t: 'restart'; on: boolean }
+  /** Guest → host: please swap corners. */
+  | { t: 'swap' }
+  /** Host → guest: the corner the host takes next. */
+  | { t: 'corner'; hostCorner: 0 | 1 };
 
 export const ERRORS: Record<string, string> = {
   'not-found': 'That room doesn’t exist (or has closed). Ask your friend for a new link.',
@@ -115,13 +136,66 @@ export const ERRORS: Record<string, string> = {
   network: 'Can’t reach the multiplayer server. Check your connection and try again.',
 };
 
+/** Phase 17B: a challenge this browser was in, kept so a player who reloads or drops can rejoin it. */
+export interface SavedChallenge {
+  code: string;
+  role: 'host' | 'guest';
+  cfg: MatchCfg;
+  series: Series;
+  matchId: number;
+  hostCorner: 0 | 1;
+  peerNick: string;
+  peerRid?: string;
+  savedAt: number;
+}
+const CHALLENGE_KEY = 'dojang.challenge.v1';
+const RID = /^[A-Za-z0-9-]{8,64}$/;
+/** How long a saved challenge can be resumed. The room itself closes 2 minutes after the host leaves. */
+export const RESUME_MS = 2 * 60 * 60 * 1000;
+export const DROPPED_NOTICE = 'Your friend dropped out, so that game wasn’t counted. The series score is unchanged; it continues when they’re back.';
+
+export function loadChallenge(now = Date.now()): SavedChallenge | null {
+  try {
+    const raw = localStorage.getItem(CHALLENGE_KEY);
+    if (!raw) return null;
+    const o = JSON.parse(raw) as Partial<SavedChallenge>;
+    const series = sanitizeSeries(o.series);
+    if (!series || typeof o.code !== 'string' || !/^[A-Z0-9]{4,8}$/.test(o.code) || (o.role !== 'host' && o.role !== 'guest')) return null;
+    if (typeof o.savedAt !== 'number' || now - o.savedAt > RESUME_MS || isDone(series)) {
+      localStorage.removeItem(CHALLENGE_KEY);
+      return null;
+    }
+    const cfg: Partial<MatchCfg> = o.cfg && typeof o.cfg === 'object' ? o.cfg : {};
+    return {
+      code: o.code,
+      role: o.role,
+      cfg: { mode: cfg.mode === 'competitive' ? 'competitive' : 'arcade', round: cfg.round === 60 || cfg.round === 120 ? cfg.round : 90, arena: cfg.arena, series: series.format },
+      series,
+      matchId: typeof o.matchId === 'number' && o.matchId >= 0 ? Math.floor(o.matchId) : 0,
+      hostCorner: o.hostCorner === 1 ? 1 : 0,
+      peerNick: typeof o.peerNick === 'string' ? o.peerNick.slice(0, 16) : '',
+      ...(typeof o.peerRid === 'string' && RID.test(o.peerRid) ? { peerRid: o.peerRid } : {}),
+      savedAt: o.savedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+export function clearChallenge() {
+  try {
+    localStorage.removeItem(CHALLENGE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const ICE: RTCIceServer[] = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 const COUNTDOWN_MS = 3000;
 /** How long an online pause lasts before the match resumes on its own. */
 export const PAUSE_MS = 30000;
 /** Countdown after a resume, so both players are ready. */
-export const RESUME_MS = 3000;
+export const RESUME_COUNTDOWN_MS = 3000;
 const GIVE_UP_MS = 2 * 60 * 1000;
 
 /** Stable per browser, so a friend who closes the tab can rejoin with the same link. */
@@ -152,6 +226,8 @@ export class NetClient {
   private closedByUs = false;
   private droppedAt = 0;
   private pauseTimer = 0;
+  /** This client rejoined a saved challenge: the other side drops any game in progress. */
+  private resumed = false;
   /** The running match's link (GameSession sets onMessage). */
   readonly link: NetLink = { send: (m) => this.sendFast({ t: 'g', m, id: this.state.matchId }), onMessage: null };
 
@@ -180,6 +256,10 @@ export class NetClient {
       peerFighterUnknown: false,
       pause: null,
       resumeAt: null,
+      series: null,
+      restart: { me: false, peer: false },
+      notice: null,
+      rival: null,
     };
   }
 
@@ -189,15 +269,44 @@ export class NetClient {
   };
   getState = () => this.state;
   private set(p: Partial<NetState>) {
+    const prev = this.state;
     this.state = { ...this.state, ...p };
+    const s = this.state;
+    if (s.code && s.series && s.status !== 'idle' && s.status !== 'error' && (prev.series !== s.series || prev.matchId !== s.matchId || prev.hostCorner !== s.hostCorner || prev.rival !== s.rival)) this.persist();
     for (const fn of this.subs) fn();
+  }
+
+  /** Keep the running challenge so it can be resumed after a reload or a dropped connection. */
+  private persist() {
+    const s = this.state;
+    if (!s.code || !s.role || !s.series) return;
+    if (isDone(s.series)) return clearChallenge();
+    const saved: SavedChallenge = { code: s.code, role: s.role, cfg: s.cfg, series: s.series, matchId: s.matchId, hostCorner: s.hostCorner, peerNick: s.rival?.nick ?? '', ...(s.rival ? { peerRid: s.rival.rid } : {}), savedAt: Date.now() };
+    try {
+      localStorage.setItem(CHALLENGE_KEY, JSON.stringify(saved));
+    } catch {
+      /* private mode: no resume */
+    }
   }
 
   // ── Public actions ──────────────────────────────────────────────────
   host(me: PeerInfo, cfg: MatchCfg) {
     let code = '';
     for (let i = 0; i < 6; i++) code += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
-    this.open('host', code, me, cfg);
+    const c = { ...cfg, series: FORMATS.includes(cfg.series as SeriesFormat) ? cfg.series : 'bo5' };
+    this.open('host', code, me, c);
+    this.set({ series: newSeries(c.series!) });
+  }
+
+  /**
+   * Rejoin a saved challenge (after a reload or a lost connection). The host
+   * reopens its room with the same code; the series, match numbering and
+   * corners carry on, and both copies of the series are merged by match id.
+   */
+  resume(saved: SavedChallenge, me: PeerInfo) {
+    this.open(saved.role, saved.code, me, saved.cfg);
+    this.resumed = true;
+    this.set({ series: saved.series, matchId: saved.matchId, hostCorner: saved.hostCorner, rival: saved.peerRid ? { rid: saved.peerRid, nick: saved.peerNick } : null });
   }
 
   join(code: string, me: PeerInfo) {
@@ -227,12 +336,91 @@ export class NetClient {
 
   setCfg(c: Partial<MatchCfg>) {
     if (this.state.role !== 'host') return;
-    this.set({ cfg: { ...this.state.cfg, ...c } });
+    const s = this.state;
+    // The format is fixed once a game of the series has been played.
+    if (c.series && s.series && s.series.games.length > 0 && c.series !== s.series.format) c = { ...c, series: s.series.format };
+    this.set({ cfg: { ...s.cfg, ...c } });
     this.sendWs({ t: 'cfg', c: this.state.cfg });
+    if (c.series && (!s.series || s.series.format !== c.series)) {
+      this.set({ series: newSeries(c.series) });
+      this.sendSeries();
+    }
+  }
+
+  // ── Phase 17B: challenge series ────────────────────────────────────
+  private sendSeries() {
+    if (this.state.series) this.sendWs({ t: 'series', s: this.state.series });
+  }
+
+  /**
+   * A confirmed match result for the running match. Results for another
+   * match id, a second report of the same match, or a result after the
+   * series is decided change nothing.
+   */
+  recordResult(r: GameResult) {
+    const s = this.state;
+    if (!s.series || r.n !== s.matchId || s.status !== 'playing') return;
+    const next = addResult(s.series, r);
+    if (next === s.series) return;
+    this.set({ series: next });
+    this.sendSeries();
+  }
+
+  /** Ask to restart the series (or play a new one once it is over). Both players must agree. */
+  requestRestart() {
+    this.set({ restart: { ...this.state.restart, me: true } });
+    this.sendWs({ t: 'restart', on: true });
+    this.maybeRestart();
+  }
+
+  /** In the lobby: swap corners for the next game (either player; the host applies it). */
+  swapCorners() {
+    const s = this.state;
+    if (s.status !== 'lobby') return;
+    if (s.role === 'host') this.applySwap();
+    else this.sendWs({ t: 'swap' });
+  }
+
+  private applySwap() {
+    const hostCorner = (1 - this.state.hostCorner) as 0 | 1;
+    const me = { ...this.state.me, ready: false };
+    this.set({ hostCorner, me });
+    this.sendWs({ t: 'corner', hostCorner });
+    this.sendWs({ t: 'info', p: me });
+  }
+
+  private maybeRestart() {
+    const s = this.state;
+    if (s.role !== 'host' || !s.restart.me || !s.restart.peer || !s.series) return;
+    this.set({ series: newSeries(s.series.format), restart: { me: false, peer: false } });
+    this.sendSeries();
+    if (s.status === 'playing' && this.compatible()) {
+      const hostCorner = (1 - s.hostCorner) as 0 | 1;
+      const id = s.matchId + 1;
+      this.sendWs({ t: 'start', hostCorner, c: s.cfg, id });
+      this.begin(hostCorner, s.cfg, id);
+    } else this.sendWs({ t: 'restart', on: false });
+  }
+
+  private onSeries(raw: unknown) {
+    const theirs = sanitizeSeries(raw);
+    const s = this.state;
+    if (!theirs) return;
+    if (s.role === 'guest') {
+      // The host decides which series is running; game results are merged.
+      const next = !s.series || s.series.uid !== theirs.uid ? theirs : mergeSeries(theirs, s.series);
+      if (!sameSeries(next, s.series)) this.set({ series: next, restart: s.series?.uid === theirs.uid ? s.restart : { me: false, peer: false } });
+      return;
+    }
+    if (!s.series || s.series.uid !== theirs.uid) return this.sendSeries();
+    const next = mergeSeries(s.series, theirs);
+    if (!sameSeries(next, s.series)) this.set({ series: next });
+    if (!sameSeries(next, theirs)) this.sendSeries();
   }
 
   /** After a match: ask for a rematch (starts when both agree; corners swap). */
   requestRematch() {
+    if (this.state.series && isDone(this.state.series)) return;
     this.set({ rematch: { ...this.state.rematch, me: true } });
     this.sendWs({ t: 'rematch', on: true });
     this.maybeRematch();
@@ -266,9 +454,9 @@ export class NetClient {
 
   private setResumed() {
     window.clearTimeout(this.pauseTimer);
-    const resumeAt = Date.now() + RESUME_MS;
+    const resumeAt = Date.now() + RESUME_COUNTDOWN_MS;
     this.set({ pause: null, resumeAt });
-    window.setTimeout(() => this.state.resumeAt === resumeAt && this.set({ resumeAt: null }), RESUME_MS);
+    window.setTimeout(() => this.state.resumeAt === resumeAt && this.set({ resumeAt: null }), RESUME_COUNTDOWN_MS);
   }
 
   backToLobby() {
@@ -278,16 +466,23 @@ export class NetClient {
 
   leave() {
     this.closedByUs = true;
+    this.resumed = false;
+    clearChallenge();
     this.sendWs({ t: 'bye' });
     this.teardown();
     this.state = this.fresh();
     this.set({});
   }
 
-  /** The match ended early (the other player stayed away too long). */
+  /**
+   * The other player stayed away too long during a game. The game is not
+   * counted (nothing was confirmed), the room and the series stay, and both
+   * go back to the lobby so the friend can rejoin and carry on.
+   */
   forfeit() {
-    this.leave();
-    this.set({ status: 'error', error: ERRORS['peer-left'] });
+    this.sendWs({ t: 'lobby' });
+    this.toLobby();
+    this.set({ notice: DROPPED_NOTICE });
   }
 
   // ── Connection ──────────────────────────────────────────────────────
@@ -331,6 +526,9 @@ export class NetClient {
 
   private fail(code: string) {
     this.closedByUs = true;
+    this.resumed = false;
+    // A lost connection can be resumed later; a closed, full or expired room can't.
+    if (code !== 'network') clearChallenge();
     this.teardown();
     this.set({ status: 'error', error: ERRORS[code] ?? code, reconnecting: false });
   }
@@ -371,6 +569,12 @@ export class NetClient {
         this.set({ status: s.status === 'connecting' ? 'lobby' : s.status, reconnecting: false });
         this.sendWs({ t: 'info', p: this.state.me });
         if (s.role === 'host') this.sendWs({ t: 'cfg', c: s.cfg });
+        if (this.resumed) {
+          // Rejoining: any game the other player is still showing can't be finished.
+          this.resumed = false;
+          this.sendWs({ t: 'lobby' });
+          this.sendSeries();
+        }
         if (m.peer) this.peerArrived();
         break;
       case 'peer':
@@ -388,7 +592,8 @@ export class NetClient {
         // (the other player is on a different build) blocks Ready and the start;
         // it is never swapped for another fighter, which would desync the match.
         const known = isCharacterId(m.p?.fighter);
-        this.set({ peer: m.p, peerFighterUnknown: !known });
+        const rid = typeof m.p?.rid === 'string' && RID.test(m.p.rid) ? m.p.rid : null;
+        this.set({ peer: m.p, peerFighterUnknown: !known, ...(rid ? { rival: { rid, nick: String(m.p.nick ?? '').slice(0, 16) } } : {}) });
         if (known === !!s.me.incompatible) {
           const me: PeerInfo = { ...s.me, incompatible: known ? undefined : true, ready: known ? s.me.ready : false };
           this.set({ me });
@@ -399,6 +604,19 @@ export class NetClient {
       }
       case 'cfg':
         if (s.role === 'guest') this.set({ cfg: m.c });
+        break;
+      case 'series':
+        this.onSeries(m.s);
+        break;
+      case 'restart':
+        this.set({ restart: { ...s.restart, peer: m.on } });
+        this.maybeRestart();
+        break;
+      case 'swap':
+        if (s.role === 'host' && s.status === 'lobby') this.applySwap();
+        break;
+      case 'corner':
+        if (s.role === 'guest' && (m.hostCorner === 0 || m.hostCorner === 1)) this.set({ hostCorner: m.hostCorner, me: { ...s.me, ready: false } });
         break;
       case 'start':
         if (s.role === 'guest' && this.compatible()) this.begin(m.hostCorner, m.c, m.id);
@@ -446,6 +664,11 @@ export class NetClient {
     if (this.state.role === 'host') {
       // A guest who arrives after the host chose the rules and arena sees them now, not the defaults.
       this.sendWs({ t: 'cfg', c: this.state.cfg });
+      this.sendWs({ t: 'corner', hostCorner: this.state.hostCorner });
+    }
+    // Both copies of the series meet on every (re)connection and merge by match id.
+    this.sendSeries();
+    if (this.state.role === 'host') {
       void this.startRtc();
     }
   }
@@ -453,7 +676,7 @@ export class NetClient {
   private toLobby() {
     const me = { ...this.state.me, ready: false };
     window.clearTimeout(this.pauseTimer);
-    this.set({ status: 'lobby', countdownEnd: null, rematch: { me: false, peer: false }, me, pause: null, resumeAt: null });
+    this.set({ status: 'lobby', countdownEnd: null, rematch: { me: false, peer: false }, restart: { me: false, peer: false }, me, pause: null, resumeAt: null });
     this.sendWs({ t: 'info', p: me });
   }
 
@@ -474,7 +697,7 @@ export class NetClient {
 
   private maybeRematch() {
     const s = this.state;
-    if (s.role !== 'host' || !s.rematch.me || !s.rematch.peer || !this.compatible()) return;
+    if (s.role !== 'host' || !s.rematch.me || !s.rematch.peer || !this.compatible() || (s.series && isDone(s.series))) return;
     const hostCorner = (1 - s.hostCorner) as 0 | 1;
     const id = s.matchId + 1;
     this.sendWs({ t: 'start', hostCorner, c: s.cfg, id });
@@ -484,7 +707,7 @@ export class NetClient {
   /** Start a match after the countdown. The host numbers matches, so both sides agree on the id. */
   private begin(hostCorner: 0 | 1, cfg: MatchCfg, id: number) {
     window.clearTimeout(this.pauseTimer);
-    this.set({ status: 'countdown', hostCorner, cfg, countdownEnd: Date.now() + COUNTDOWN_MS, rematch: { me: false, peer: false }, pause: null, resumeAt: null });
+    this.set({ status: 'countdown', hostCorner, cfg, countdownEnd: Date.now() + COUNTDOWN_MS, rematch: { me: false, peer: false }, restart: { me: false, peer: false }, pause: null, resumeAt: null, notice: null });
     window.setTimeout(() => {
       if (this.state.status === 'countdown') this.set({ status: 'playing', countdownEnd: null, matchId: id });
     }, COUNTDOWN_MS);
