@@ -3,13 +3,15 @@ import type { GameSession } from '../game/GameSession';
 import { net } from '../game/netplay/NetClient';
 import { useGameStore } from '../store/useGameStore';
 import { useNet } from './Friend';
+import { SeriesBadge } from './Challenge';
 
 const WAIT_S = 15;
 
 /**
  * Online match chrome: the connection dot, the "waiting for opponent"
- * countdown (forfeit after 15 s), the rematch countdown, and the way back
- * to the lobby when the room leaves the match.
+ * countdown (after 15 s the game is dropped, uncounted, and both go back to
+ * the lobby with the series kept), the rematch countdown, the series badge,
+ * and the way back to the lobby when the room leaves the match.
  */
 export function OnlineStatus({ session }: { session: GameSession }) {
   const s = useNet();
@@ -60,6 +62,7 @@ export function OnlineStatus({ session }: { session: GameSession }) {
         <i aria-hidden />
         <span>{s.ping ?? '—'} ms</span>
       </div>
+      {s.series && s.role && !over && <SeriesBadge series={s.series} mine={s.role === 'host' ? 'h' : 'g'} />}
       {waiting && (
         <div className="net-banner" role="status" data-testid="net-waiting">
           Waiting for opponent… {left}s
@@ -67,7 +70,7 @@ export function OnlineStatus({ session }: { session: GameSession }) {
       )}
       {countdown && (
         <div className="net-banner" role="status">
-          Rematch in {countdown}
+          {s.series && s.series.format !== 'single' && s.series.games.length > 0 ? `Game ${s.series.games.length + 1} in ${countdown}` : `Rematch in ${countdown}`}
         </div>
       )}
       {resuming && (

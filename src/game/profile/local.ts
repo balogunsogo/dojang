@@ -52,6 +52,8 @@ export function ownerKeys(owner: string) {
     sync: `dojang.sync.${owner}.v1`,
     /** Phase 17A: fighter looks and presets (cosmetic only). */
     wardrobe: `dojang.wardrobe.${owner}.v1`,
+    /** Phase 17B: friend-challenge rivalry history. */
+    rivals: `dojang.rivals.${owner}.v1`,
     backupPrefix: `dojang.backup.${owner}.`,
   };
 }
@@ -78,6 +80,9 @@ export interface SyncMeta {
   /** Phase 17A: cosmetics row version this device last saw, and an unsent local change. */
   wardrobeVersion: number;
   wardrobeDirty: boolean;
+  /** Phase 17B: rivalry row version this device last saw, and unsent local records. */
+  rivalsVersion?: number;
+  rivalsDirty?: boolean;
 }
 
 export const emptySyncMeta = (): SyncMeta => ({ cursor: null, lastSyncedAt: null, openVersion: 0, uploadedBaselines: [], openDirty: false, wardrobeVersion: 0, wardrobeDirty: false });
@@ -202,6 +207,15 @@ export class LocalStore {
     return this.write(ownerKeys(owner).wardrobe, w);
   }
 
+  /** The owner's rivalry history as stored (validated by the caller). */
+  loadRivals(owner: string): unknown {
+    return read<unknown>(this.kv, ownerKeys(owner).rivals);
+  }
+
+  saveRivals(owner: string, r: unknown) {
+    return this.write(ownerKeys(owner).rivals, r);
+  }
+
   /** Snapshot before any merge, kept until the server acknowledges the combined state. */
   backup(owner: string, data: OwnerData, now = Date.now()): string {
     const key = `${ownerKeys(owner).backupPrefix}${now}`;
@@ -236,7 +250,7 @@ export class LocalStore {
   /** “Also remove my progress from this device”: this owner's keys only. */
   removeOwner(owner: string) {
     const k = ownerKeys(owner);
-    for (const key of [k.profile, k.events, k.baseline, k.sync, k.wardrobe, ...this.backupsOf(owner)]) this.remove(key);
+    for (const key of [k.profile, k.events, k.baseline, k.sync, k.wardrobe, k.rivals, ...this.backupsOf(owner)]) this.remove(key);
   }
 }
 

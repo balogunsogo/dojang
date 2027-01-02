@@ -146,6 +146,23 @@ export function createCloud(): CloudApi {
       if (!data || data.length === 0) throw new CloudError('conflict');
       return version + 1;
     },
+    async getRivals(userId) {
+      const { data, error } = await need().from('player_rivalries').select('rivals,version').eq('user_id', userId).maybeSingle();
+      if (error) throw mapError(error);
+      return { rivals: data?.rivals ?? null, version: (data?.version as number | undefined) ?? 0 };
+    },
+    async putRivals(userId, rivals, version) {
+      const c = need();
+      if (version === 0) {
+        const { error } = await c.from('player_rivalries').insert([{ user_id: userId, rivals, version: 1 }]);
+        if (error) throw (error as { code?: string }).code === '23505' ? new CloudError('conflict') : mapError(error);
+        return 1;
+      }
+      const { data, error } = await c.from('player_rivalries').update({ rivals, version: version + 1 }).eq('user_id', userId).eq('version', version).select('version');
+      if (error) throw (error as { code?: string }).code === '40001' ? new CloudError('conflict') : mapError(error);
+      if (!data || data.length === 0) throw new CloudError('conflict');
+      return version + 1;
+    },
     onAuthChange(cb) {
       if (!sb) return () => undefined;
       const { data } = sb.auth.onAuthStateChange((event, session) => {
