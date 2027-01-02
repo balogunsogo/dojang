@@ -108,6 +108,8 @@ export interface Settings {
   controlScheme: 'compact' | 'classic';
   /** Which technique each kick slot throws (Phase 16; a local control preference). */
   techniqueSet: TechniqueSetId;
+  techniqueHints: boolean;
+  techniqueHaptics: boolean;
   /** Kick slot fired by the compact Kick button (persists); the technique set says which technique it is. */
   selectedKick: 'front' | 'round' | 'side' | 'back' | 'leadFront' | 'leadRound' | 'leadSide';
   /** Dismissed the "add to home screen" hint. */
@@ -144,6 +146,8 @@ export const DEFAULT_SETTINGS: Settings = {
   controlScheme: 'compact',
   selectedKick: 'round',
   techniqueSet: 'core',
+  techniqueHints: true,
+  techniqueHaptics: false,
   pwaHintDismissed: false,
   compRoundSeconds: 90,
   controlOpacity: 0.7,

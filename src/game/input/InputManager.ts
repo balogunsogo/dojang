@@ -1,6 +1,7 @@
 import { type ActionState, type AttackKind, emptyActions, LEAD_OF, type TargetHeight } from './actions';
-import { type Slot, slotKind, type TechniqueSetId } from './techniqueSets';
-import { noteGamepad } from './device';
+import { QuickSets } from './QuickSets';
+import { TECHNIQUE_SET_IDS, type Slot, slotKind, type TechniqueSetId } from './techniqueSets';
+import { noteGamepad, padStyleFromId, type PadStyle } from './device';
 
 /**
  * Shared, mutable input written by the on-screen touch controls (React
@@ -34,6 +35,7 @@ export const KEY_BINDINGS: Record<string, string> = {
   Space: 'guard',
   ShiftLeft: 'dash',
   ShiftRight: 'dash',
+  Digit1: 'set0', Digit2: 'set1', Digit3: 'set2', Digit4: 'set3', KeyR: 'cycleSet',
   KeyQ: 'switch',
   KeyE: 'high',
   KeyF: 'lead',
@@ -51,6 +53,8 @@ export const P2_KEYS: Record<string, string> = {
   ArrowLeft: 'left',
   ArrowDown: 'down',
   ArrowRight: 'right',
+  Digit7: 'set0', Digit8: 'set1', Digit9: 'set2', Digit0: 'set3',
+  Numpad7: 'cycleSet', BracketLeft: 'cycleSet',
   Numpad1: 'punch',
   Numpad2: 'front',
   Numpad3: 'round',
@@ -121,7 +125,28 @@ export class InputManager {
    * Which technique each kick slot throws (Phase 16). Applied here, on the
    * device, so the simulation, netplay and replays only see final techniques.
    */
-  techniqueSet: TechniqueSetId = 'core';
+  readonly sets = new QuickSets();
+  get techniqueSet() { return this.sets.snapshot().id; }
+  set techniqueSet(id: TechniqueSetId) {
+    this.doublePressed = false;
+    this.sets.reset(id);
+  }
+
+  // Keep the original back-slot binding through the first kick's follow-up window.
+  private doublePressed = false;
+  inDoubleWindow?: () => boolean;
+  private padIndex: number | null = null;
+  padStyle?: PadStyle;
+
+  pulseSetChange() {
+    const pad = this.lastDevice === 'gamepad' && this.padIndex !== null
+      ? navigator.getGamepads?.()[this.padIndex] : null;
+    if (pad?.vibrationActuator?.playEffect) {
+      void pad.vibrationActuator.playEffect('dual-rumble', {
+        duration: 35, weakMagnitude: 0.18, strongMagnitude: 0,
+      }).catch(() => {});
+    } else if (this.lastDevice === 'touch') navigator.vibrate?.(8);
+  }
 
   constructor(o: InputOptions = {}) {
     this.keys = o.keys ?? KEY_BINDINGS;
@@ -136,7 +161,7 @@ export class InputManager {
     };
     on(window, 'keydown', ((e: KeyboardEvent) => this.onKey(e, true)) as EventListener);
     on(window, 'keyup', ((e: KeyboardEvent) => this.onKey(e, false)) as EventListener);
-    on(window, 'blur', () => this.held.clear());
+    on(window, 'blur', () => { this.held.clear(); this.sets.cancel(); });
     if (!this.pointer) return;
     on(canvas, 'pointerdown', ((e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
@@ -163,14 +188,16 @@ export class InputManager {
   detach() {
     for (const [t, type, fn, opts] of this.listeners) t.removeEventListener(type, fn, opts);
     this.listeners = [];
+    this.sets.cancel();
     this.held.clear();
   }
 
   private onKey(e: KeyboardEvent, down: boolean) {
     const action = this.keys[e.code];
+    if (down && (e.metaKey || e.altKey || e.ctrlKey) && (e.code.startsWith('Digit') || e.code === 'KeyR')) return;
     if (!action) return;
     // Typing in a field, or Enter/Space on a focused menu button (result and pause screens), is not game input.
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || (e.target instanceof HTMLElement && (e.target.tagName === 'TEXTAREA' || e.target.isContentEditable))) return;
     if (e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) return;
     e.preventDefault();
     this.lastDevice = 'keyboard';
@@ -182,12 +209,16 @@ export class InputManager {
   }
 
   /** Latch a discrete action (also used by touch buttons and tests). */
-  press(action: string, height?: TargetHeight) {
+  press(action: string, height?: TargetHeight, set = this.techniqueSet) {
+    if (action === 'cycleSet') return this.sets.cycle();
+    if (/^set[0-3]$/.test(action)) return this.sets.choose(TECHNIQUE_SET_IDS[Number(action[3])]);
     let atk = ATTACK_KEYS[action];
     if (atk) {
       // Holding the lead modifier (F) turns a rear-leg kick into its lead-leg version.
       if (this.held.has('lead') && LEAD_OF[atk]) atk = LEAD_OF[atk]!;
-      if (atk !== 'punch') atk = slotKind(this.techniqueSet, atk as Slot);
+      if (atk === 'back' && this.doublePressed && this.inDoubleWindow?.()) atk = 'doubleRound';
+      else if (atk !== 'punch') atk = slotKind(set, atk as Slot);
+      this.doublePressed = atk === 'doubleRound';
       this.edges.attack = atk;
       // Latch the target height at press time so a quick modifier tap is never lost.
       if (height) this.edges.attackHeight = height;
@@ -251,6 +282,12 @@ export class InputManager {
     const list = pads ? Array.from(pads).filter((p): p is Gamepad => !!p && p.connected) : [];
     const slot = this.padFor(list.length);
     const pad = slot === null ? undefined : list[slot];
+    if ((pad?.index ?? null) !== this.padIndex) {
+      this.sets.cancel();
+      this.padPrev = [];
+      this.padIndex = pad?.index ?? null;
+      this.padStyle = pad ? padStyleFromId(pad.id) : undefined;
+    }
     if (!pad) return;
     const dz = (v: number) => (Math.abs(v) < 0.18 ? 0 : v);
     const lx = dz(pad.axes[0] ?? 0);
@@ -264,8 +301,10 @@ export class InputManager {
       noteGamepad(pad);
     }
     setMove(lx, -ly);
-    s.camYaw -= rx * 0.05;
-    s.camPitch += ry * 0.03;
+    if (!this.sets.pad(btn(PAD.SELECT), edge(PAD.SELECT), rx, ry, performance.now())) {
+      s.camYaw -= rx * 0.05;
+      s.camPitch += ry * 0.03;
+    }
     s.guard ||= btn(PAD.LB);
     s.high ||= btn(PAD.RT);
     if (edge(PAD.X)) this.press('punch');
@@ -277,7 +316,7 @@ export class InputManager {
     if (edge(PAD.RIGHT)) this.press('leadRound');
     if (edge(PAD.LEFT)) this.press('leadSide');
     if (edge(PAD.LT)) this.press('dash');
-    if (edge(PAD.DOWN) || edge(PAD.SELECT)) this.press('switch');
+    if (edge(PAD.DOWN)) this.press('switch');
     if (edge(PAD.R3)) this.press('lock');
     if (edge(PAD.L3)) this.press('hint');
     if (edge(PAD.START)) this.press('pause');

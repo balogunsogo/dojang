@@ -192,7 +192,8 @@ export function FriendSetup({ onBack, leave, go }: { onBack(): void; leave(fn: (
           <ArenaPicker value={arena} onChange={(v) => useGameStore.getState().updateSettings({ arena: v })} />
           <GroupLabel>Controls</GroupLabel>
           <ul className="caption couch-keys">
-            <li>Two gamepads: one each.</li>
+            <li>Two gamepads: one each. Tap View / Create to cycle sets, or hold and aim the right stick.</li>
+            <li>Technique sets: P1 uses 1–4 or R. P2 uses 7–0, [ or Num 7.</li>
             <li>One gamepad: player 2 uses it, player 1 the keyboard.</li>
             <li>One keyboard: player 1 on WASD + J K L U I (Space guard, Shift dash, Q switch, E high); player 2 on the arrows + numpad 1–5 (0 guard, Enter dash, . switch, 6 high), or , . / ; ' without a numpad.</li>
           </ul>

@@ -1,5 +1,8 @@
 import type { GameResult } from '../game/challenge/series';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { TechniqueBadge } from './TechniqueSwitcher';
+import { audio } from '../game/audio/AudioEngine';
+import { MOVES } from '../game/combat/moves';
 import { setActiveTechniqueSet } from '../game/input/techniqueSets';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -200,6 +203,7 @@ export function MatchScreen() {
   const profile = useMemo(() => resolveQuality(settings.quality), [settings.quality]);
   const touch = useMemo(() => isTouchDevice(), []);
   const device = useInputDevice().device;
+  const inactive = useGameStore(s => s.paused || !!s.trainingResult || s.hud?.phase === 'match-over');
   // A controller on a phone or tablet hides the on-screen controls; touching the screen brings them back.
   const showTouch = (touch || settings.forceTouch || new URLSearchParams(location.search).get('touch') === '1') && device !== 'gamepad';
 
@@ -217,7 +221,36 @@ export function MatchScreen() {
     input.techniqueSet = settings.techniqueSet;
     if (input2) input2.techniqueSet = settings.techniqueSet;
     setActiveTechniqueSet(settings.techniqueSet);
-  }, [input, input2, settings.techniqueSet]);
+  }, [input, input2, session, settings.techniqueSet]);
+
+  useEffect(() => {
+    if (!session || inactive || replayOpen || loading) return;
+    const inputs = input2 ? [input, input2] : [input];
+    inputs.forEach((controls, index) => {
+      controls.sets.enabled = true;
+      controls.sets.blocked = () => !!session.net && net.holding;
+      controls.sets.onChange = id => {
+        if (!index) setActiveTechniqueSet(id);
+        audio.nav();
+        if (useGameStore.getState().settings.techniqueHaptics) controls.pulseSetChange();
+      };
+      controls.inDoubleWindow = () => {
+        const f = session.world.fighters[index ? 1 : session.me];
+        const a = f.attack;
+        const chain = MOVES.doubleRound.followUp!;
+        return !!a && a.move.id === chain.after && f.stateTick < a.startup + a.move.active + chain.latest;
+      };
+    });
+    return () => {
+      for (const controls of inputs) {
+        controls.sets.enabled = false;
+        controls.sets.blocked = undefined;
+        controls.sets.cancel();
+        controls.sets.onChange = undefined;
+        controls.inDoubleWindow = undefined;
+      }
+    };
+  }, [session, input, input2, inactive, replayOpen, loading]);
 
   useEffect(() => {
     session?.setCoachPrefs({ enabled: settings.trainingTips, showTouch, controlScheme: settings.controlScheme });
@@ -284,7 +317,11 @@ export function MatchScreen() {
         </div>
       )}
       {session && !replayOpen && (mode === 'training' ? <TrainingHudView /> : <Hud />)}
-      {session && showTouch && !replayOpen && <TouchControls input={input} />}
+      {session && showTouch && !replayOpen && <TouchControls input={input} switching={!inactive && !loading} />}
+      {session && !inactive && !replayOpen && !loading && <>
+        {!showTouch && <TechniqueBadge input={input} right={session.me === 1} training={mode === 'training'} />}
+        {input2 && <TechniqueBadge input={input2} right second />}
+      </>}
       {session && !replayOpen && <PauseMenu session={session} />}
       {session && mode !== 'training' && !replayOpen && <ResultOverlay session={session} />}
       {session && versus?.kind === 'online' && <OnlineStatus session={session} />}

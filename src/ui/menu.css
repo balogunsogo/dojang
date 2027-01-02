@@ -778,3 +778,23 @@ kbd.pad { font-family: var(--font-ui); letter-spacing: 0; }
 .rival-series .outcome { font-weight: 600; min-width: 5.5em; }
 .rival-series .outcome.won { color: var(--brass); }
 .rival-series .outcome.abandoned { color: var(--muted); }
+
+/* Give the description and all four set names the full row, even in Pause. */
+.settings-col { min-width: 0; container-type: inline-size; }
+.settings .setting-row.choice:has([data-testid="technique-set-core"]) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-block: 12px;
+}
+.settings [aria-label="Default technique set"].segmented {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-self: stretch;
+}
+.settings [aria-label="Default technique set"].segmented button { min-width: 0; padding-inline: 4px; }
+@container (max-width: 345px) {
+  .settings [aria-label="Default technique set"].segmented { grid-template-columns: repeat(2, 1fr); }
+  .settings .setting-row.choice { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .settings .setting-row.slider { grid-template-columns: minmax(0, 1fr) minmax(60px, 1fr) 32px; gap: 6px; }
+  .settings .setting-row.choice .segmented { flex-wrap: wrap; justify-self: stretch; }
+}
