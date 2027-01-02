@@ -13,7 +13,7 @@ export interface CloudSession {
 }
 
 /** Errors mapped to the copy in handoff §7.2. */
-export type CloudErrorKind = 'offline' | 'rate' | 'invalid-email' | 'wrong-code' | 'expired-code' | 'attempts' | 'unavailable' | 'refused' | 'auth' | 'cancelled' | 'conflict';
+export type CloudErrorKind = 'offline' | 'rate' | 'invalid-email' | 'wrong-code' | 'expired-code' | 'attempts' | 'unavailable' | 'refused' | 'auth' | 'cancelled' | 'conflict' | 'missing';
 
 export class CloudError extends Error {
   constructor(

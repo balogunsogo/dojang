@@ -21,6 +21,8 @@ function mapError(e: unknown, fallback: CloudError['kind'] = 'unavailable'): Clo
   if (err?.status === 429 || err?.code === 'over_email_send_rate_limit' || err?.code === 'over_request_rate_limit') return new CloudError('rate', err?.message);
   if (err?.status === 401 || err?.code === 'PGRST301' || /JWT/i.test(err?.message ?? '')) return new CloudError('auth', err?.message);
   if (err?.code === '42501' || err?.status === 403) return new CloudError('refused', err?.message);
+  // The table isn't on the server yet (its migration hasn't been applied).
+  if (err?.code === 'PGRST205' || err?.code === '42P01') return new CloudError('missing', err?.message);
   if (typeof err?.status === 'number' && err.status >= 500) return new CloudError('unavailable', err?.message);
   return new CloudError(fallback, err?.message);
 }

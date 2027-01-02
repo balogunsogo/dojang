@@ -34,6 +34,7 @@ export const ERROR_COPY: Record<CloudErrorKind, string> = {
   refused: 'Sign-in isn’t available right now. Your progress is safe on this device; try again later.',
   auth: 'Sign-in isn’t available right now. Your progress is safe on this device; try again later.',
   conflict: 'Sign-in isn’t available right now. Your progress is safe on this device; try again later.',
+  missing: 'Sign-in isn’t available right now. Your progress is safe on this device; try again later.',
   cancelled: 'Google sign-in was cancelled. Nothing changed; your progress is still on this device.',
 };
 

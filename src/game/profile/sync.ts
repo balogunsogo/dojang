@@ -160,46 +160,57 @@ export class SyncEngine {
           p.sync.openVersion = s.version;
         }
       }
-      // 3b. Phase 17A: the wardrobe (one row, optimistic concurrency like the Open).
-      // On a conflict the most recent edit wins (by its updatedAt), so a look changed
-      // on another device meanwhile is never overwritten by an older one.
-      if (p.sync.wardrobeDirty) {
-        try {
-          p.sync.wardrobeVersion = await this.cloud.putWardrobe(uid, p.wardrobe, p.sync.wardrobeVersion);
-          p.sync.wardrobeDirty = false;
-        } catch (e) {
-          if (errorKind(e) !== 'conflict') throw e;
-          const w = await this.cloud.getWardrobe(uid);
-          if (newerWardrobe(p.wardrobe, w.wardrobe)) {
-            p.sync.wardrobeVersion = await this.cloud.putWardrobe(uid, p.wardrobe, w.version);
-            p.sync.wardrobeDirty = false;
-          } else p.adoptWardrobe(w.wardrobe, w.version);
-        }
-      } else {
-        const w = await this.cloud.getWardrobe(uid);
-        if (w.version !== p.sync.wardrobeVersion) p.adoptWardrobe(w.wardrobe, w.version);
-      }
-      // 3c. Phase 17B: rivalry history (one row). Records merge by series id, so
-      // two devices that both recorded series never lose either one.
-      if (p.sync.rivalsDirty) {
-        for (let attempt = 0; ; attempt++) {
-          const srv = await this.cloud.getRivals(uid);
-          const merged = mergeRivalries(p.rivals, srv.version ? sanitizeRivalries(srv.rivals, p.rivals.rid) : null);
+      // 3b–3c run only where their tables exist: a server that hasn't had the
+      // Phase 17 migrations yet must not stop progress from syncing. Dirty flags
+      // stay set, so the wardrobe and rivals upload once their table appears.
+      try {
+        // 3b. Phase 17A: the wardrobe (one row, optimistic concurrency like the Open).
+        // On a conflict the most recent edit wins (by its updatedAt), so a look changed
+        // on another device meanwhile is never overwritten by an older one.
+        if (p.sync.wardrobeDirty) {
           try {
-            const v = await this.cloud.putRivals(uid, merged, srv.version);
-            p.adoptRivals(merged, v, false);
-            break;
+            p.sync.wardrobeVersion = await this.cloud.putWardrobe(uid, p.wardrobe, p.sync.wardrobeVersion);
+            p.sync.wardrobeDirty = false;
           } catch (e) {
-            if (errorKind(e) !== 'conflict' || attempt > 0) throw e;
+            if (errorKind(e) !== 'conflict') throw e;
+            const w = await this.cloud.getWardrobe(uid);
+            if (newerWardrobe(p.wardrobe, w.wardrobe)) {
+              p.sync.wardrobeVersion = await this.cloud.putWardrobe(uid, p.wardrobe, w.version);
+              p.sync.wardrobeDirty = false;
+            } else p.adoptWardrobe(w.wardrobe, w.version);
+          }
+        } else {
+          const w = await this.cloud.getWardrobe(uid);
+          if (w.version !== p.sync.wardrobeVersion) p.adoptWardrobe(w.wardrobe, w.version);
+        }
+      } catch (e) {
+        if (errorKind(e) !== 'missing') throw e;
+      }
+      try {
+        // 3c. Phase 17B: rivalry history (one row). Records merge by series id, so
+        // two devices that both recorded series never lose either one.
+        if (p.sync.rivalsDirty) {
+          for (let attempt = 0; ; attempt++) {
+            const srv = await this.cloud.getRivals(uid);
+            const merged = mergeRivalries(p.rivals, srv.version ? sanitizeRivalries(srv.rivals, p.rivals.rid) : null);
+            try {
+              const v = await this.cloud.putRivals(uid, merged, srv.version);
+              p.adoptRivals(merged, v, false);
+              break;
+            } catch (e) {
+              if (errorKind(e) !== 'conflict' || attempt > 0) throw e;
+            }
+          }
+        } else {
+          const srv = await this.cloud.getRivals(uid);
+          if (srv.version !== (p.sync.rivalsVersion ?? 0)) {
+            const theirs = sanitizeRivalries(srv.rivals, p.rivals.rid);
+            const merged = mergeRivalries(p.rivals, theirs);
+            p.adoptRivals(merged, srv.version, !sameRecords(merged, theirs));
           }
         }
-      } else {
-        const srv = await this.cloud.getRivals(uid);
-        if (srv.version !== (p.sync.rivalsVersion ?? 0)) {
-          const theirs = sanitizeRivalries(srv.rivals, p.rivals.rid);
-          const merged = mergeRivalries(p.rivals, theirs);
-          p.adoptRivals(merged, srv.version, !sameRecords(merged, theirs));
-        }
+      } catch (e) {
+        if (errorKind(e) !== 'missing') throw e;
       }
       // 4. Pull what other devices added, and the server's copy of ours.
       const pulled = await this.cloud.pullEvents(uid, p.sync.cursor);
