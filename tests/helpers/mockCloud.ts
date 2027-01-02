@@ -19,6 +19,11 @@ export class MockCloud implements CloudApi {
   fail: CloudErrorKind | null = null;
   failTimes = 0;
   pushes = 0;
+  /** Tables the server doesn't have yet (their migration isn't applied). */
+  missing = new Set<'wardrobe' | 'rivals'>();
+  private need(t: 'wardrobe' | 'rivals') {
+    if (this.missing.has(t)) throw new CloudError('missing');
+  }
   private clock = Date.parse('2026-12-06T12:00:00Z');
 
   private check() {
@@ -94,11 +99,13 @@ export class MockCloud implements CloudApi {
   wardrobes = new Map<string, { wardrobe: unknown; version: number }>();
   async getWardrobe(userId: string) {
     this.check();
+    this.need('wardrobe');
     const w = this.wardrobes.get(userId);
     return w ? { wardrobe: JSON.parse(JSON.stringify(w.wardrobe)), version: w.version } : { wardrobe: null, version: 0 };
   }
   async putWardrobe(userId: string, wardrobe: unknown, version: number) {
     this.check();
+    this.need('wardrobe');
     const cur = this.wardrobes.get(userId) ?? { wardrobe: null, version: 0 };
     if (cur.version !== version) throw new CloudError('conflict');
     this.wardrobes.set(userId, { wardrobe: JSON.parse(JSON.stringify(wardrobe)), version: version + 1 });
@@ -107,11 +114,13 @@ export class MockCloud implements CloudApi {
   rivals = new Map<string, { rivals: unknown; version: number }>();
   async getRivals(userId: string) {
     this.check();
+    this.need('rivals');
     const r = this.rivals.get(userId);
     return r ? { rivals: JSON.parse(JSON.stringify(r.rivals)), version: r.version } : { rivals: null, version: 0 };
   }
   async putRivals(userId: string, rivals: unknown, version: number) {
     this.check();
+    this.need('rivals');
     const cur = this.rivals.get(userId) ?? { rivals: null, version: 0 };
     if (cur.version !== version) throw new CloudError('conflict');
     this.rivals.set(userId, { rivals: JSON.parse(JSON.stringify(rivals)), version: version + 1 });

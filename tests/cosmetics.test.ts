@@ -234,6 +234,36 @@ describe('Phase 17A cosmetics: account sync', () => {
     expect((cloud.wardrobes.get(uid)!.wardrobe as { equipped: { jae: Loadout } }).equipped.jae.trim).toBe('black');
   });
 
+  it('progress still syncs when the server has no Phase 17 tables yet; looks upload once they appear', async () => {
+    const cloud = new MockCloud();
+    cloud.missing = new Set(['wardrobe', 'rivals']);
+    const a = await device(new MemKV(), cloud);
+    await signIn(a, cloud, 'four@example.com');
+    const uid = cloud.users.get('four@example.com')!;
+    a.p.setWardrobe({ ...a.p.wardrobe, equipped: { amara: { ...defaultLoadout('amara'), trim: 'navy' } } });
+    a.p.record('match.finished', { mode: 'arcade', vs: 'ai', difficulty: 'easy', won: true });
+    await a.sync.syncNow();
+    expect(a.p.pending()).toHaveLength(0);
+    expect(cloud.eventsOf(uid).some((e) => e.kind === 'match.finished')).toBe(true);
+    expect(a.p.sync.wardrobeDirty).toBe(true);
+
+    // A second, already signed-in device still pulls progress recorded later.
+    const b = await device(new MemKV(), cloud);
+    await signIn(b, cloud, 'four@example.com');
+    const wins = (d: Dev) => d.p.events.filter((e) => e.kind === 'match.finished').length;
+    expect(wins(b)).toBe(1);
+    a.p.record('match.finished', { mode: 'arcade', vs: 'ai', difficulty: 'easy', won: true });
+    await a.sync.syncNow();
+    await b.sync.syncNow();
+    expect(wins(b)).toBe(2);
+
+    // The migration lands: the queued look uploads on the next sync.
+    cloud.missing.clear();
+    await a.sync.syncNow();
+    expect(a.p.sync.wardrobeDirty).toBe(false);
+    expect(cloud.wardrobes.get(uid)?.version).toBe(1);
+  });
+
   it('a failed wardrobe write keeps the change queued without touching progression', async () => {
     const cloud = new MockCloud();
     const a = await device(new MemKV(), cloud);
