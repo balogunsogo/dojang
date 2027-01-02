@@ -7,6 +7,7 @@ import { browserKV, isUser, type KV, LocalStore, newGuest, type OwnerData, type 
 import type { Baseline, EventKind, EventPayloads, ProfileView, ProgressEvent } from './types';
 import { emptyWardrobe, isCustomized, sanitizeWardrobe, unlockedRewards, type Wardrobe } from '../cosmetics/wardrobe';
 import type { RewardId } from '../cosmetics/catalogue';
+import { emptyRivalries, mergeRivalries, type Rivalries, sameRecords, sanitizeRivalries, type SeriesRecord, upsert } from '../challenge/rivalry';
 
 /**
  * The current owner's progression: legacy baseline(s) + an append-only event
@@ -25,6 +26,8 @@ export class Profile {
   view: ProfileView;
   /** Phase 17A: this owner's fighter looks and presets (cosmetic; synced for signed-in players). */
   wardrobe: Wardrobe = emptyWardrobe();
+  /** Phase 17B: this owner's friend-challenge history (synced for signed-in players). */
+  rivals: Rivalries = emptyRivalries(uuid());
   /** Device-local fighter (not progression; never synced). */
   fighter: Progress['fighter'] = 'jae';
   private listeners = new Set<() => void>();
@@ -63,6 +66,10 @@ export class Profile {
     this.active = d.snapshot?.active ?? null;
     this.sync = d.sync;
     this.wardrobe = sanitizeWardrobe(this.store.loadWardrobe(this.owner.owner));
+    const storedRivals = this.store.loadRivals(this.owner.owner);
+    this.rivals = sanitizeRivalries(storedRivals, uuid());
+    // A new owner's rivalry id is saved at once, so friends see one id per player.
+    if (!storedRivals) this.store.saveRivals(this.owner.owner, this.rivals);
     // Achievement dates found on load are saved at once, so a reload never mints a second id for them.
     if (this.refold()) this.persist();
   }
@@ -156,6 +163,40 @@ export class Profile {
     this.sync.wardrobeVersion = version;
     this.sync.wardrobeDirty = false;
     this.store.saveWardrobe(this.owner.owner, this.wardrobe);
+    this.emit();
+  }
+
+  /** Record (or update) one friend-challenge series; the same series is stored once. */
+  recordSeries(rec: SeriesRecord) {
+    const next = upsert(this.rivals, rec);
+    if (next === this.rivals) return;
+    this.rivals = { ...next, updatedAt: this.clock().toISOString() };
+    if (isUser(this.owner.owner)) this.sync.rivalsDirty = true;
+    this.store.saveRivals(this.owner.owner, this.rivals);
+    this.store.saveSync(this.owner.owner, this.sync);
+    this.emit();
+    this.onRecorded?.();
+  }
+
+  /** Connecting: a guest's rivalry history joins the account's (records merge by series). */
+  carryRivals(r: Rivalries) {
+    if (!isUser(this.owner.owner) || r.series.length === 0) return;
+    const merged = mergeRivalries(r, this.rivals);
+    if (sameRecords(merged, this.rivals)) return;
+    this.rivals = merged;
+    this.sync.rivalsDirty = true;
+    this.store.saveRivals(this.owner.owner, this.rivals);
+    this.store.saveSync(this.owner.owner, this.sync);
+    this.emit();
+  }
+
+  /** Adopt rivalries from the account (already merged by the sync engine). */
+  adoptRivals(r: Rivalries, version: number, dirty: boolean) {
+    this.rivals = r;
+    this.sync.rivalsVersion = version;
+    this.sync.rivalsDirty = dirty;
+    this.store.saveRivals(this.owner.owner, this.rivals);
+    this.store.saveSync(this.owner.owner, this.sync);
     this.emit();
   }
 

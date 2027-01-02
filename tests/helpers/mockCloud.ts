@@ -104,6 +104,19 @@ export class MockCloud implements CloudApi {
     this.wardrobes.set(userId, { wardrobe: JSON.parse(JSON.stringify(wardrobe)), version: version + 1 });
     return version + 1;
   }
+  rivals = new Map<string, { rivals: unknown; version: number }>();
+  async getRivals(userId: string) {
+    this.check();
+    const r = this.rivals.get(userId);
+    return r ? { rivals: JSON.parse(JSON.stringify(r.rivals)), version: r.version } : { rivals: null, version: 0 };
+  }
+  async putRivals(userId: string, rivals: unknown, version: number) {
+    this.check();
+    const cur = this.rivals.get(userId) ?? { rivals: null, version: 0 };
+    if (cur.version !== version) throw new CloudError('conflict');
+    this.rivals.set(userId, { rivals: JSON.parse(JSON.stringify(rivals)), version: version + 1 });
+    return version + 1;
+  }
   onAuthChange() {
     return () => undefined;
   }

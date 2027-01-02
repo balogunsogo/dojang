@@ -3,6 +3,7 @@ import type { Profile } from './profile';
 import type { SyncFacts } from './status';
 import { SYNCING_AFTER_MS } from './status';
 import { sanitizeWardrobe, type Wardrobe } from '../cosmetics/wardrobe';
+import { mergeRivalries, sameRecords, sanitizeRivalries } from '../challenge/rivalry';
 
 /** True when this device's wardrobe was changed after the account's copy. */
 export function newerWardrobe(mine: Wardrobe, theirs: unknown): boolean {
@@ -177,6 +178,28 @@ export class SyncEngine {
       } else {
         const w = await this.cloud.getWardrobe(uid);
         if (w.version !== p.sync.wardrobeVersion) p.adoptWardrobe(w.wardrobe, w.version);
+      }
+      // 3c. Phase 17B: rivalry history (one row). Records merge by series id, so
+      // two devices that both recorded series never lose either one.
+      if (p.sync.rivalsDirty) {
+        for (let attempt = 0; ; attempt++) {
+          const srv = await this.cloud.getRivals(uid);
+          const merged = mergeRivalries(p.rivals, srv.version ? sanitizeRivalries(srv.rivals, p.rivals.rid) : null);
+          try {
+            const v = await this.cloud.putRivals(uid, merged, srv.version);
+            p.adoptRivals(merged, v, false);
+            break;
+          } catch (e) {
+            if (errorKind(e) !== 'conflict' || attempt > 0) throw e;
+          }
+        }
+      } else {
+        const srv = await this.cloud.getRivals(uid);
+        if (srv.version !== (p.sync.rivalsVersion ?? 0)) {
+          const theirs = sanitizeRivalries(srv.rivals, p.rivals.rid);
+          const merged = mergeRivalries(p.rivals, theirs);
+          p.adoptRivals(merged, srv.version, !sameRecords(merged, theirs));
+        }
       }
       // 4. Pull what other devices added, and the server's copy of ours.
       const pulled = await this.cloud.pullEvents(uid, p.sync.cursor);
