@@ -1,4 +1,5 @@
 import { type PointerEvent as RPointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { TouchSet, useQuickSet } from './TechniqueSwitcher';
 import type { InputManager } from '../game/input/InputManager';
 import { useGameStore } from '../store/useGameStore';
 import { pickWheel, slotLabel, WHEEL_HEAD_RADIUS, WHEEL_ITEMS, WHEEL_LEAD_EDGE, WHEEL_LEAD_RADIUS, WHEEL_RADIUS, type WheelKick, type WheelPick } from './wheel';
@@ -24,7 +25,7 @@ const TAP_SLOP = 14;
  * guard, kick, camera) never steal from each other, and nothing outside a
  * control's own element reacts to its gesture.
  */
-export function TouchControls({ input }: { input: InputManager }) {
+export function TouchControls({ input, switching }: { input: InputManager; switching: boolean }) {
   const t = input.touch;
   const scheme = useGameStore((s) => s.settings.controlScheme);
   const opacity = useGameStore((s) => s.settings.controlOpacity);
@@ -37,7 +38,7 @@ export function TouchControls({ input }: { input: InputManager }) {
   const knobRef = useRef<HTMLDivElement>(null);
   const [high, setHigh] = useState(false);
   const [lead, setLead] = useState(false);
-  const set = useGameStore((s) => s.settings.techniqueSet);
+  const { id: set } = useQuickSet(input);
   // Classic button label for a slot (Core keeps its original wording).
   const lbl = (slot: WheelKick, core: string) => (set === 'core' ? core : slotLabel(set, slot)[0]);
   const R = 52;
@@ -63,6 +64,8 @@ export function TouchControls({ input }: { input: InputManager }) {
     document.addEventListener('visibilitychange', releaseAll);
     return () => {
       window.removeEventListener('pointerup', release, true);
+      releaseAll();
+      t.guard = t.high = false;
       window.removeEventListener('pointercancel', release, true);
       window.removeEventListener('blur', releaseAll);
       document.removeEventListener('visibilitychange', releaseAll);
@@ -164,6 +167,7 @@ export function TouchControls({ input }: { input: InputManager }) {
           <TapButton cls="b-switch" label="⇄" aria="Switch stance" onTap={() => input.press('switch')} />
         </div>
       )}
+      {switching && <TouchSet input={input} lefty={lefty} />}
       <button className="tbtn t-pause" aria-label="Pause" onPointerDown={() => requestPause()}>
         ❚❚
       </button>
@@ -177,19 +181,22 @@ export function TouchControls({ input }: { input: InputManager }) {
 function CompactCluster({ input, high, toggleHigh, mirror }: { input: InputManager; high: boolean; toggleHigh: () => void; mirror: 1 | -1 }) {
   const t = input.touch;
   const selected = useGameStore((s) => s.settings.selectedKick);
-  const set = useGameStore((s) => s.settings.techniqueSet);
+  const { id: currentSet } = useQuickSet(input);
   const update = useGameStore((s) => s.updateSettings);
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState<WheelPick | null>(null);
   const [down, setDown] = useState(false);
+  const captured = useRef(currentSet);
+  const set = down ? captured.current : currentSet;
   const g = useRef<{ id: number; x: number; y: number; t0: number; moved: boolean; timer: number } | null>(null);
 
   const fire = (kind: WheelKick, head: boolean) => {
-    input.press(kind, head || high ? 'head' : 'body');
+    input.press(kind, head || high ? 'head' : 'body', captured.current);
     navigator.vibrate?.(8);
   };
   const onDown = (e: RPointerEvent<HTMLDivElement>) => {
     if (g.current) return;
+    captured.current = input.techniqueSet;
     e.currentTarget.setPointerCapture(e.pointerId);
     const r = e.currentTarget.getBoundingClientRect();
     const timer = window.setTimeout(() => setOpen(true), HOLD_MS);

@@ -23,7 +23,7 @@ export function SettingsPanel({ compact = false, onControls, onAccount }: { comp
         <section>
           <GroupLabel>Controls</GroupLabel>
           <SettingChoice<TechniqueSetId>
-            label="Technique set"
+            label="Default technique set"
             hint={TECHNIQUE_SETS[s.techniqueSet].description}
             value={s.techniqueSet}
             onChange={set('techniqueSet')}
@@ -39,6 +39,8 @@ export function SettingsPanel({ compact = false, onControls, onAccount }: { comp
               ['classic', 'Classic'],
             ]}
           />
+          <SettingToggle label="Kick shortcuts" hint="Briefly show kick bindings when switching sets." checked={s.techniqueHints} onChange={set('techniqueHints')} />
+          <SettingToggle label="Vibrate on set change" hint="On supported devices" checked={s.techniqueHaptics} onChange={set('techniqueHaptics')} />
           <SettingSlider label="Button opacity" value={s.controlOpacity} min={0.35} max={1} step={0.05} onChange={set('controlOpacity')} format={pct} />
           <SettingSlider label="Button size" value={s.controlScale} min={0.85} max={1.25} step={0.05} onChange={set('controlScale')} format={pct} />
           <SettingToggle label="Left-handed layout" hint="Techniques on the left, joystick on the right" checked={s.leftHanded} onChange={set('leftHanded')} />
@@ -132,6 +134,9 @@ function GamepadReference() {
           Hold <kbd>{L.LB}</kbd> guard · hold <kbd>{L.RT}</kbd> head target · <kbd>{L.LT}</kbd> dash · D-pad ↓ switch stance · <kbd>{L.R3}</kbd> lock-on · <kbd>{L.Start}</kbd> pause · <kbd>{L.L3}</kbd> training hint
         </li>
         <li>
+          Tap <kbd>{L.Select}</kbd> to cycle sets. Hold it and aim the right stick, then release to choose.
+        </li>
+        <li>
           Menus: D-pad to move, <kbd>{L.A}</kbd> to select, <kbd>{L.B}</kbd> to go back. On a phone or tablet the touch controls hide while you use a controller.
         </li>
       </ul>
@@ -158,7 +163,8 @@ function TechniqueSetReference() {
         <li>
           Lead leg (<kbd>F</kbd> +): {slot('leadFront', 'K')} · {slot('leadRound', 'L')} · {slot('leadSide', 'U')}
         </li>
-        <li>The same slots on gamepad and touch; the wheel and buttons show the set’s names. Change the set in Settings → Controls.</li>
+        <li>Press <kbd>1–4</kbd> to choose a set or <kbd>R</kbd> to cycle. Player 2 uses <kbd>7–0</kbd>, <kbd>[</kbd> or Num 7.</li>
+        <li>Tap the set above the kicks to cycle, swipe left or right, or hold and slide to choose. Each match starts with your default.</li>
       </ul>
     </section>
   );

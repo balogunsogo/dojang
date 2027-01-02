@@ -73,7 +73,7 @@ function performOnce(action: CoachAction, scheme: InputScheme): string {
   if (action !== 'punch' && isKind(action)) {
     const set = activeTechniqueSet();
     const slot = slotOf(set, action);
-    if (!slot) return `switch the technique set in Settings to ${setFor(action)}`;
+    if (!slot) return `switch the technique set to ${setFor(action)}`;
     a = slot;
     // Touch controls show the set's technique names on the wheel and buttons.
     label = set === 'core' ? WHEEL[slot] : (SHORT[action] ?? WHEEL[slot]);
